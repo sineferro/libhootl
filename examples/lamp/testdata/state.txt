@@ -1,0 +1,3 @@
+version 1
+encoded by JSON
+. map[string]bool

@@ -1,0 +1,11 @@
+# A code owner reviews what decides what is run and released, the licence, and the data of DMTF with its licence.
+/.github/ @cammoraton
+/Makefile @cammoraton
+/go.mod @cammoraton
+/go.sum @cammoraton
+/LICENSE @cammoraton
+/redfish/dmtf/LICENSE-DMTF.md @cammoraton
+/redfish/dmtf/SOURCE @cammoraton
+/redfish/dmtf/*.txt @cammoraton
+/redfish/redfishtest/testdata/ @cammoraton
+/CODEOWNERS @cammoraton

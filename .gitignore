@@ -1,0 +1,4 @@
+/local/
+*.test
+*.out
+/CLAUDE.local.md

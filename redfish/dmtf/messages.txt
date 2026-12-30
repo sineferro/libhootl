@@ -1,0 +1,128 @@
+# From the message registry Base 1.24.0 of DMTF's Redfish release 2026.2. See LICENSE-DMTF.md.
+# With tabs between them: the message, its severity, its text and its resolution.
+# sha256 of the lines below: 3f35c244ee23eeae96c6efa8bede16a3be7447623de8e1d462b639f5790af0df
+AccessDenied	Critical	While attempting to establish a connection to '%1', the service denied access.	Attempt to ensure that the URI is correct and that the service has the appropriate credentials.
+AccessForbidden	Critical	Forbidden.	Resubmit the request with credentials that contain the necessary privileges to perform the requested operation.
+AccessUnauthorized	Critical	Unauthorized.	Resubmit the request with valid credentials.
+AccountForSessionNoLongerExists	OK	The account for the current session was removed, and so the current session was removed as well.	Attempt to connect with a valid account.
+AccountModified	OK	The account was successfully modified.	None.
+AccountNotModified	Warning	The account modification request failed.	The modification may have failed due to permission issues or issues with the request body.
+AccountRemoved	OK	The account was successfully removed.	None.
+ActionDeprecated	Warning	The action '%1' is deprecated.	Refer to the schema guide for more information.
+ActionNotSupported	Critical	The action '%1' is not supported by the resource.	Check the Actions property in the resource for the supported actions.
+ActionParameterDuplicate	Warning	The action '%1' was submitted with more than one value for the parameter '%2'.	Resubmit the action with only one instance of the action parameter in the request body if the operation failed.
+ActionParameterMissing	Critical	The action '%1' requires the parameter '%2' to be present in the request body.	Supply the action with the required parameter in the request body when the request is resubmitted.
+ActionParameterNotSupported	Warning	The parameter '%1' for the action '%2' is not supported on the target resource.	Remove the parameter supplied and resubmit the request if the operation failed.
+ActionParameterUnknown	Warning	The action '%1' was submitted with the invalid parameter '%2'.	Correct the invalid action parameter and resubmit the request if the operation failed.
+ActionParameterValueConflict	Warning	The parameter '%1' with the requested value of '%2' does not meet the constraints of the implementation.	None.
+ActionParameterValueError	Warning	The value for the parameter '%1' in the action '%2' is invalid.	Correct the value for the parameter in the request body and resubmit the request if the operation failed.
+ActionParameterValueFormatError	Warning	The value '%1' for the parameter '%2' in the action '%3' is not a format that the parameter can accept.	Correct the value for the parameter in the request body and resubmit the request if the operation failed.
+ActionParameterValueNotInList	Warning	The value '%1' for the parameter '%2' in the action '%3' is not in the list of acceptable values.	Choose a value from the enumeration list that the implementation can support and resubmit the request if the operation failed.
+ActionParameterValueOutOfRange	Warning	The value '%1' for the parameter '%2' in the action '%3' is not in the supported range of acceptable values.	Correct the value for the parameter in the request body and resubmit the request if the operation failed.
+ActionParameterValueTypeError	Warning	The value '%1' for the parameter '%2' in the action '%3' is not a type that the parameter can accept.	Correct the value for the parameter in the request body and resubmit the request if the operation failed.
+AliasValueReassigned	OK	The alias '%1' was reassigned from the resource at %2.	None.
+ArraySizeTooLong	Warning	The array provided for property '%1' exceeds the size limit %2.	Resubmit the request with an appropriate array size.
+ArraySizeTooShort	Warning	The array provided for property '%1' is under the minimum size limit %2.	Resubmit the request with an appropriate array size.
+AuthenticationTokenRequired	Critical	The request could not be performed because an authentication token was not provided.	Obtain an authentication token and resubmit the request.
+ChassisPowerStateOffRequired	Warning	The chassis with Id '%1' is required to be powered off to perform this request.	Power off the specified chassis and resubmit the request.
+ChassisPowerStateOnRequired	Warning	The chassis with Id '%1' is required to be powered on to perform this request.	Power on the specified chassis and resubmit the request.
+ConditionInRelatedResource	Warning	One or more conditions exist in a related resource.  See the OriginOfCondition property.	Check the Conditions array in the resource shown in the OriginOfCondition property to determine the conditions that need attention.
+CouldNotEstablishConnection	Critical	The service failed to establish a connection with the URI '%1'.	Ensure that the URI contains a valid and reachable node name, protocol information, and other URI components.
+CreateFailedMissingReqProperties	Critical	The create operation failed because the required property '%1' was missing from the request.	Correct the body to include the required property with a valid value and resubmit the request if the operation failed.
+CreateLimitReachedForResource	Critical	The create operation failed because the resource has reached the limit of possible resources.	Either delete resources and resubmit the request if the operation failed or do not resubmit the request.
+Created	OK	The resource was created successfully.	None.
+EmptyJSON	Warning	The request body submitted contained an empty JSON object and the service is unable to process it.	Add properties in the JSON object and resubmit the request.
+EventBufferExceeded	Warning	Undelivered events may have been lost due to exceeding the event buffer.	None.
+EventSubscriptionLimitExceeded	Critical	The event subscription failed due to the number of simultaneous subscriptions exceeding the limit of the implementation.	Reduce the number of other subscriptions before trying to establish the event subscription or increase the limit of simultaneous subscriptions, if supported.
+FailoverInProgress	Warning	A failover is already in progress on redundancy member '%1'.	Wait for the failover to complete before retrying the operation.
+GeneralError	Critical	A general error has occurred.  See Resolution for information on how to resolve the error, or @Message.ExtendedInfo if Resolution is not provided.	None.
+GenerateSecretKeyRequired	Critical	The Time-based One-Time Password (TOTP) secret key for this account must be generated before access is granted.  Perform the GenerateSecretKey action at URI '%1' and retain the secret key from the response.	Generate secret key for this account by performing the `GenerateSecretKey` action on the referenced URI and retaining the secret key from the action response to produce a Time-based One-Time Password (TOTP) for the `Token` property in future session creation requests.
+HeaderInvalid	Critical	Header '%1' is invalid.	Resubmit the request with a valid request header.
+HeaderMissing	Critical	Required header '%1' is missing in the request.	Resubmit the request with the required request header.
+InsufficientPrivilege	Critical	There are insufficient privileges for the account or credentials associated with the current session to perform the requested operation.	Either abandon the operation or change the associated access rights and resubmit the request if the operation failed.
+InsufficientStorage	Critical	Insufficient storage or memory available to complete the request.	Increase the free storage space available to the service and resubmit the request.
+InternalError	Critical	The request failed due to an internal service error.  The service is still operational.	Resubmit the request.  If the problem persists, consider resetting the service.
+InvalidIndex	Warning	The index %1 is not a valid offset into the array.	Verify the index value provided is within the bounds of the array.
+InvalidJSON	Critical	The request body submitted is invalid JSON starting at line %1 and could not be parsed by the receiving service.	Ensure that the request body is valid JSON and resubmit the request.
+InvalidObject	Critical	The object at '%1' is invalid.	Either the object is malformed or the URI is not correct.  Correct the condition and resubmit the request if it failed.
+InvalidScheme	Warning	The URI '%1' contains a scheme that is not supported.	Resubmit the request with an appropriate scheme for the URI.
+InvalidURI	Critical	The URI '%1' was not found.	Provide a valid URI and resubmit the request.
+LicenseRequired	Critical	A license is required for this operation: '%1'.	Install the requested license and resubmit the request.
+MalformedJSON	Critical	The request body submitted was malformed JSON and could not be parsed by the receiving service.	Ensure that the request body is valid JSON and resubmit the request.
+MaximumErrorsExceeded	Critical	Too many errors have occurred to report them all.	Resolve other reported errors and retry the current operation.
+MissingOrMalformedPart	Critical	The multipart request contains malformed parts or is missing required parts.	Add any missing required parts or correct the malformed parts and resubmit the request.
+NetworkNameResolutionNotConfigured	Warning	Network name resolution is not configured on this service.	Configure the network-based name resolution protocol support on this service, or update any URI values to include an IP address instead of a network name and resubmit the request.
+NetworkNameResolutionNotSupported	Warning	Resolution of network-based names is not supported by this service.	Update any URI values to include an IP address instead of a network name and resubmit the request.
+NoOperation	Warning	The request body submitted contains no data to act upon and no changes to the resource took place.	Add properties in the JSON object and resubmit the request.
+NoValidSession	Critical	There is no valid session established with the implementation.	Establish a session before attempting any operations.
+OneTimePasscodeSent	OK	A one-time passcode was sent to: '%1'.  Supply the passcode as the `Token` property in the request to create a session.	Obtain the one-time passcode sent to the delivery address and resubmit the request using the passcode as the `Token` property.
+OperationFailed	Warning	An error occurred internal to the service as part of the overall request.  Partial results may have been returned.	Resubmit the request.  If the problem persists, consider resetting the service or provider.
+OperationNotAllowed	Critical	The HTTP method is not allowed on this resource.	None.
+OperationTimeout	Warning	A timeout internal to the service occurred as part of the request.  Partial results may have been returned.	Resubmit the request.  If the problem persists, consider resetting the service or provider.
+PasswordChangeRequired	Critical	The password provided for this account must be changed before access is granted.  PATCH the Password property for this account located at the target URI '%1' to complete this process.	Change the password for this account using a PATCH to the Password property at the URI provided.
+PasswordComplexityNotMet	Critical	The password provided for this account does not meet the password complexity requirements of the service.	Resubmit the request with a password that meets the password complexity requirements as specified by the `PasswordGuidanceMessage` property in the `AccountService` resource.
+PasswordIncorrectLength	Critical	The password provided for this account does not meet the password length requirements of the service.	Resubmit the request with a password that meets the password length requirements as specified by the `MinPasswordLength` and `MaxPasswordLength` properties in the `AccountService` resource.
+PasswordReuseTooRecent	Critical	The password provided for this account does not meet the password reuse requirements of the service.	Resubmit the request with a password that meets the password reuse requirements specified by the `EnforcePasswordHistoryCount` property in the `AccountService` resource.
+PayloadTooLarge	Critical	The supplied payload exceeds the maximum size supported by the service.	Check that the supplied payload is correct and supported by this service.
+PreconditionFailed	Critical	The ETag supplied did not match the ETag required to change this resource.	Try the operation again using the appropriate ETag.
+PreconditionRequired	Critical	A precondition header or annotation is required to change this resource.	Try the operation again using an If-Match or If-None-Match header and appropriate ETag.
+PropertyDeprecated	Warning	The deprecated property '%1' was included in the request body.	Refer to the schema guide for more information.
+PropertyDuplicate	Warning	The property '%1' was duplicated in the request.	Remove the duplicate property from the request body and resubmit the request if the operation failed.
+PropertyMissing	Warning	The property '%1' is a required property and must be included in the request.	Ensure that the property is in the request body and has a valid value and resubmit the request if the operation failed.
+PropertyModified	OK	One or more properties were successfully modified.	None.
+PropertyNotApplicable	Warning	The property '%1' is not supported for modification operations for the resource.	Remove the property that is not applicable from the request body and resubmit the request if the operation failed.
+PropertyNotUpdated	Critical	The property '%1' was not updated due to an internal service error.  The service is still operational.	Resubmit the request.  If the problem persists, check for additional messages and consider resetting the service.
+PropertyNotWritable	Warning	The property '%1' is a read-only property and cannot be assigned a value.	Remove the property from the request body and resubmit the request if the operation failed.
+PropertyUnknown	Warning	The property '%1' is not in the list of valid properties for the resource.	Remove the unknown property from the request body and resubmit the request if the operation failed.
+PropertyValueConflict	Warning	The property '%1' could not be written because its value would conflict with the value of the '%2' property.	None.
+PropertyValueDeprecated	Warning	The value '%1' for the property '%2' is deprecated.	Refer to the schema guide for more information.
+PropertyValueError	Warning	The value provided for the property '%1' is not valid.	Correct the value for the property in the request body and resubmit the request if the operation failed.
+PropertyValueExternalConflict	Warning	The property '%1' with the requested value of '%2' could not be written because the value is not available due to a configuration conflict.	None.
+PropertyValueFormatError	Warning	The value '%1' for the property '%2' is not a format that the property can accept.	Correct the value for the property in the request body and resubmit the request if the operation failed.
+PropertyValueIncorrect	Warning	The property '%1' with the requested value of '%2' could not be written because the value is not acceptable for the property.	None.
+PropertyValueModified	Warning	The property '%1' was assigned the value '%2' due to modification by the service.	None.
+PropertyValueNotInList	Warning	The value '%1' for the property '%2' is not in the list of acceptable values.	Choose a value from the enumeration list that the implementation can support and resubmit the request if the operation failed.
+PropertyValueOutOfRange	Warning	The value '%1' for the property '%2' is not in the supported range of acceptable values.	Correct the value for the property in the request body and resubmit the request if the operation failed.
+PropertyValueResourceConflict	Warning	The property '%1' with the requested value of '%2' could not be written because the value conflicts with the state or configuration of the resource at '%3'.	None.
+PropertyValueTypeError	Warning	The value '%1' for the property '%2' is not a type that the property can accept.	Correct the value for the property in the request body and resubmit the request if the operation failed.
+QueryCombinationInvalid	Warning	Two or more query parameters in the request cannot be used together.	Remove one or more of the query parameters and resubmit the request if the operation failed.
+QueryNotSupported	Warning	Querying is not supported by the implementation.	Remove the query parameters and resubmit the request if the operation failed.
+QueryNotSupportedOnOperation	Warning	Querying is not supported with the requested operation.	Remove the query parameters and resubmit the request if the operation failed.
+QueryNotSupportedOnResource	Warning	Querying is not supported on the requested resource.	Remove the query parameters and resubmit the request if the operation failed.
+QueryParameterOutOfRange	Warning	The value '%1' for the query parameter '%2' is out of range %3.	Reduce the value for the query parameter to a value that is within range, such as a start or count value that is within bounds of the number of resources in a collection or a page number that is within the range of valid pages.
+QueryParameterUnsupported	Warning	Query parameter '%1' is not supported.	Correct or remove the query parameter and resubmit the request.
+QueryParameterValueError	Warning	The value for the parameter '%1' is invalid.	Correct the value for the query parameter in the request and resubmit the request if the operation failed.
+QueryParameterValueFormatError	Warning	The value '%1' for the query parameter '%2' is not a format that the parameter can accept.	Correct the value for the query parameter in the request and resubmit the request if the operation failed.
+QueryParameterValueTypeError	Warning	The value '%1' for the query parameter '%2' is not a type that the parameter can accept.	Correct the value for the query parameter in the request and resubmit the request if the operation failed.
+RedundancyDisabledWrongState	Warning	Redundancy member '%1' detected that '%2' is not in the required state for redundancy.	Ensure the resource or device is in the required state for redundancy and retry the operation.
+ResetRecommended	Warning	In order to recover from errors, a component reset is recommended with the Reset action URI '%1' and ResetType '%2'.	Perform the recommended reset action on the specified component.
+ResetRequired	Warning	In order to apply changes, recover from errors, or complete the operation, a component reset is required with the Reset action URI '%1' and ResetType '%2'.	Perform the required reset action on the specified component.
+ResourceAlreadyExists	Critical	The requested resource of type '%1' with the property '%2' with the value '%3' already exists.	Do not repeat the create operation as the resource was already created.
+ResourceAtUriInUnknownFormat	Critical	The resource at '%1' is in a format not recognized by the service.	Place an image or resource or file that is recognized by the service at the URI.
+ResourceAtUriUnauthorized	Critical	While accessing the resource at '%1', the service received an authorization error '%2'.	Ensure that the appropriate access is provided for the service in order for it to access the URI.
+ResourceCannotBeDeleted	Critical	The delete request failed because the resource requested cannot be deleted.	Do not attempt to delete a non-deletable resource.
+ResourceCreationConflict	Warning	The resource could not be created.  The service has a resource at URI '%1' that conflicts with the creation request.	None.
+ResourceDeprecated	Warning	The operation was performed on a deprecated resource '%1'.	Refer to the schema guide for more information.
+ResourceExhaustion	Critical	The resource '%1' was unable to satisfy the request due to unavailability of resources.	Ensure that the resources are available and resubmit the request.
+ResourceInStandby	Critical	The request could not be performed because the resource is in standby.	Ensure that the resource is in the correct power state and resubmit the request.
+ResourceInUse	Warning	The change to the requested resource failed because the resource is in use or in transition.	Remove the condition and resubmit the request if the operation failed.
+ResourceMissingAtURI	Critical	The resource at the URI '%1' was not found.	Place a valid resource at the URI or correct the URI and resubmit the request.
+ResourceNotFound	Critical	The requested resource of type '%1' named '%2' was not found.	Provide a valid resource identifier and resubmit the request.
+ResourceTypeIncompatible	Critical	The @odata.type of the request body '%1' is incompatible with the @odata.type of the resource, which is '%2'.	Resubmit the request with a payload compatible with the resource's schema.
+RestrictedPrivilege	Warning	The operation was not successful because the privilege '%1' is restricted.	Remove restricted privileges from the request body and resubmit the request.
+RestrictedRole	Warning	The operation was not successful because the role '%1' is restricted.	No resolution is required.  For standard roles, consider using the role specified in the AlternateRoleId property in the Role resource.
+ServiceDisabled	Warning	The operation failed because the service at '%1' is disabled and cannot accept requests.	Enable the service and resubmit the request if the operation failed.
+ServiceInUnknownState	Critical	The operation failed because the service is in an unknown state and can no longer take incoming requests.	Restart the service and resubmit the request if the operation failed.
+ServiceShuttingDown	Critical	The operation failed because the service is shutting down and can no longer take incoming requests.	When the service becomes available, resubmit the request if the operation failed.
+ServiceTemporarilyUnavailable	Critical	The service is temporarily unavailable.  Retry in %1 seconds.	Wait for the indicated retry duration and retry the operation.
+SessionLimitExceeded	Critical	The session establishment failed due to the number of simultaneous sessions exceeding the limit of the implementation.	Reduce the number of other sessions before trying to establish the session or increase the limit of simultaneous sessions, if supported.
+SessionTerminated	OK	The session was successfully terminated.	None.
+SoftwareRequired	Warning	The operation requires software '%1' to be present.	Ensure that the required software is installed and retry the request.
+SourceDoesNotSupportProtocol	Critical	The other end of the connection at '%1' does not support the specified protocol %2.	Change protocols or URIs.
+StrictAccountTypes	Warning	The request could not be fulfilled with the account types included in property '%1' because the property StrictAccountTypes is set to true.	Resubmit the request either with an acceptable set of AccountTypes and OEMAccountTypes or with StrictAccountTypes set to false.
+StringValueTooLong	Warning	The string '%1' exceeds the length limit %2.	Resubmit the request with an appropriate string length.
+StringValueTooShort	Warning	The string '%1' was under the minimum required length %2.	Resubmit the request with an appropriate string length.
+SubscriptionTerminated	OK	The event subscription was terminated.	None.
+Success	OK	The request completed successfully.	None.
+UndeterminedFault	Critical	An undetermined fault condition was reported by '%1'.	None.
+UnrecognizedRequestBody	Warning	The service detected a malformed request body that it was unable to interpret.	Correct the request body and resubmit the request if it failed.

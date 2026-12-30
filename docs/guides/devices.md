@@ -1,0 +1,84 @@
+# Devices for a machine in QEMU
+
+A virtual machine can have devices that a program of yours plays. This guide says which package is for which, and how QEMU is told
+of the device. The program and QEMU talk over a unix socket. For some devices the program listens, and for others QEMU does.
+
+| You want | Package | QEMU's device | Who listens |
+|---|---|---|---|
+| A PCI Express card in a server | `pcie/vfiouser` | `vfio-user-pci` | Your program |
+| A sensor, an EEPROM or another part on an I2C bus of a management controller | `qemu/devices/i2c` | `i2c-extern` | QEMU |
+| To read and write such a bus as a second master | `qemu/devices/i2c` | `i2c-extern-controller` | QEMU |
+| The server's chipset on the eSPI bus of an AST2600 | `qemu/devices/espi` | `espi-extern` | QEMU |
+| To send IPMI to a management controller as its server does | `qemu/devices/ipmi` | `i2c-extern-controller` for SSIF, none for KCS | QEMU |
+| To control QEMU itself | `qemu/qmp` | None: it is the monitor | QEMU |
+
+The three devices with `extern` in their names are in the builds of [qemu-build](https://github.com/sineferro/qemu-build), and in
+no release of QEMU. `espi-extern` is there from 11.2.0-sineferro-4 on. The others need only QEMU: `vfio-user-pci` is there from
+10.1 on, on Linux.
+
+## A PCI Express card
+
+Describe the function with a `configspace.Description`: who made it, its BARs, its interrupts, its link. Then write a
+`vfiouser.Device`, which has what happens when the machine reads and writes a BAR. Embed `vfiouser.Nothing` for the methods that
+you do not need. The [example](../../pcie/vfiouser/example_test.go) has a whole device in a few lines.
+
+Start the program first, as QEMU connects when it starts:
+
+```
+qemu-system-x86_64 -machine q35,memory-backend=ram -m 256M \
+  -object memory-backend-memfd,id=ram,size=256M,share=on \
+  -device pcie-root-port,id=slot1,chassis=1,slot=1 \
+  -device '{"driver": "vfio-user-pci", "bus": "slot1", "socket": {"type": "unix", "path": "card.sock"}}'
+```
+
+The memory has to be shared. Without `share=on` the device cannot reach it.
+
+If the program is to end while the machine runs, end the context of `Serve` and let it return. The machine then sees a device that
+has gone. If the program is killed while a driver is at work, the connection is reset, and QEMU aborts on that.
+
+## A part on an I2C bus
+
+```
+qemu-system-arm -machine ast2600-evb ... \
+  -chardev socket,id=t1,path=t1.sock,server=on,wait=off \
+  -device i2c-extern,chardev=t1,bus=aspeed.i2c.bus.4,address=0x48
+```
+
+Make the part, connect to the socket and serve:
+
+```go
+sensor := i2c.NewSensor()
+sensor.Set(21.5)
+conn, err := net.Dial("unix", "t1.sock")
+if err != nil {
+	return err
+}
+return i2c.Serve(conn, sensor)
+```
+
+Close the connection to end `Serve`. Each part has a device and a socket of its own. `Set` may be called at any time, and the
+firmware reads the new value the next time that it asks. A `Device` of your own must answer at once from what it holds, because
+QEMU stops the whole machine until it does.
+
+## The chipset
+
+```
+  -chardev socket,id=espi,path=espi.sock,server=on,wait=off \
+  -device espi-extern,chardev=espi,target=/machine/soc/espi
+```
+
+Make an `espi.Host`, run `Serve` with a connection to the socket, and call `Set` each time the server's power changes. The
+firmware sees the wires change in the order of a real chipset. Call `Settle` before a step that follows another, so
+that the wires show each. When the connection ends, connect again and call `Serve` again. Messages that were on their way are sent
+again. Of the power, the firmware sees only the state that holds then.
+
+## QEMU itself
+
+Give QEMU a monitor, as with `-qmp unix:qmp.sock,server=on,wait=off`, and give the connection to `qmp.New`. Then `Run` sends a
+command, and `Options` has a handler for events. A PCI card can so be plugged in while the machine runs, by `device_add`.
+
+## Without a QEMU
+
+Most tests of a device need none. A `vfiouser.Function` can be read and written directly, a part on a bus is served on one end of
+a `net.Pipe` while an `i2c.Controller` holds the other, and `qemu/devices/espi/espitest` stands for QEMU and the firmware. The
+tests in [qemu/e2e](../../qemu/e2e) then show that a real QEMU agrees.

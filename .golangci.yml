@@ -1,0 +1,68 @@
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - depguard
+    - errcheck
+    - forbidigo
+    - gocritic
+    - gosec
+    - govet
+    - lll
+    - staticcheck
+  settings:
+    depguard:
+      rules:
+        module:
+          list-mode: lax
+          deny:
+            - pkg: github.com/sineferro/roost
+              desc: this library stands alone, and what uses it imports it
+            - pkg: github.com/sineferro/tyto
+              desc: this library stands alone, and what uses it imports it
+            - pkg: github.com/sineferro/parliament
+              desc: this library stands alone, and what uses it imports it
+            - pkg: github.com/sineferro/flightpath
+              desc: this library stands alone, and what uses it imports it
+            - pkg: github.com/sineferro/cuckoo
+              desc: this library stands alone, and what uses it imports it
+            - pkg: github.com/sineferro/owlet
+              desc: this library stands alone, and what uses it imports it
+    # What waits or tells the time asks a clock, so that a test can drive it.
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^time\.(Now|Since|Until|After|AfterFunc|NewTimer|NewTicker|Sleep|Tick)$
+        - pattern: ^rand\..*$
+          pkg: ^math/rand(/v2)?$
+    lll:
+      line-length: 130
+      tab-width: 4
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [errcheck, forbidigo, gosec]
+      # The clock itself, and the bounds of a test that hangs.
+      - path: ^(clock|testing|qemu/devices/espi/espitest)/
+        linters: [forbidigo]
+      # errcheck tells of an error that nobody looks at, and it knows a Close on the way out.
+      - linters: [gosec]
+        text: G104
+      # A library opens what its caller names.
+      - linters: [gosec]
+        text: G304
+      # They put numbers into registers and messages, whose width the format gives.
+      - path: ^pcie/
+        linters: [gosec]
+        text: G115
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+formatters:
+  enable:
+    - gofmt

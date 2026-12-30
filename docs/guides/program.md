@@ -1,0 +1,89 @@
+# A program and its API
+
+This guide goes through [examples/lamp](../../examples/lamp), a small program that is built on the library. It simulates the lamps
+of a house: a person writes a file with the rooms, starts the program, and switches the lamps by an API. A lamp goes off by itself
+after a while. A simulator of something more useful has the same parts.
+
+Run it from the root of the repository:
+
+```
+$ go run ./examples/lamp serve --token-file /tmp/lamp.token --state /tmp/lamp.state examples/lamp/lamp.yaml
+{"api":"http://127.0.0.1:40613","tokenFile":"/tmp/lamp.token"}
+```
+
+In another terminal, with the address that it printed:
+
+```
+$ curl -H "Authorization: Bearer $(cat /tmp/lamp.token)" --json '{"room": "hall", "on": true}' \
+    http://127.0.0.1:40613/v0/lamp/switch
+$ curl -H "Authorization: Bearer $(cat /tmp/lamp.token)" http://127.0.0.1:40613/v0/lamps
+[{"room":"hall","on":true},{"room":"kitchen","on":false}]
+```
+
+## The command line
+
+[main.go](../../examples/lamp/main.go) makes its commands with Cobra and gives them to `program.New`. `program.Main` runs them. It
+ends the context of a command at a signal, and gives each error an exit code. An error without one is 5, an internal error. So the
+command says which errors are the user's: `program.Usage.Of(err)` makes one a 2.
+
+`program.NoneEmpty` refuses an option that is given but empty. A script that writes `--state "$STATE"` and has not set the
+variable would otherwise lose its state without a word.
+
+`program.Exits` puts the codes into the help of the command, where somebody who writes a script looks for them.
+
+## The file
+
+`yamlfile.ReadFile` reads the file into a struct. Try a mistake in it:
+
+```
+$ sed 's/rooms/room/' examples/lamp/lamp.yaml > /tmp/bad.yaml; go run ./examples/lamp serve /tmp/bad.yaml
+lamp serve: /tmp/bad.yaml has an unknown field: line 3: /room: the valid keys are apiVersion, kind, offAfter, rooms
+```
+
+`duration.Duration` reads the `30m`.
+
+## The place of the API
+
+`endpoint.Open` takes what the user gave with the flags: an address, a file for the token. It makes the token if there is none,
+and refuses what is not safe, such as an address that other computers can reach without a certificate. Open the place before the
+slow part of a start, so that a mistake shows at once.
+
+When everything is ready, the program prints one line of JSON with `server.Ready()`. Whoever started the program waits for that
+line and reads the address in it. So the program can take any free port, and nobody has to guess when it is up.
+
+## The calls
+
+`operator.New` takes the list of the calls. `Gives` is for a call that answers something, `Does` for one that only acts, and
+`Changes` for the events. Each says what it refuses and with which word. If a call and its types do not fit together, `New`
+panics, which the first test finds.
+
+An error that no call has a word for goes to `Config.Refuse`. The example logs it there. Without that, nobody learns why a client
+got a 500.
+
+A client that wants to know what happens asks `/v0/events?after=0&wait=1m`. It gets the next event as soon as there is one, and
+goes on from its number.
+
+## The simulation
+
+[house.go](../../examples/lamp/house.go) has the lamps. It knows neither HTTP nor the command line. Two things in it are worth
+copying:
+
+- It takes a `clock.Clock` and arms its timers there. The program gives it `clock.Real()`, and a test a `clock.Driven`.
+- It saves a change before it makes it, with `sealed.Format`. A client that was told of a change then finds it in the next run,
+  also if the program is killed in between.
+
+## The tests
+
+[main_test.go](../../examples/lamp/main_test.go) has tests of three kinds. The first are of the simulation alone, and advance 30
+minutes in no time. `TestSavedForm` fails when the type of the saved state has changed and its version has not. `TestServe` runs
+the whole program by `program.Run`, reads the line that it prints, and talks to its API. Most tests of a program should be like
+the first. [Tests of code that waits](tests.md) says more.
+
+## What a larger program adds
+
+- A clock whose speed the operator sets: `clock.Scaled`.
+- Acts that the operator schedules for later: `operator.Act` and `operator.Schedules`.
+- Tokens that may only read: `Config.ReadOnly` of `operator`, `ReadTokenFile` of `endpoint`, and `Call.Readers` of each call that
+  is open to them.
+- The document of the API and the help of the commands as pages: `testing/reference` keeps them equal to the code.
+- Other programs that it starts and ends: `process/group`.

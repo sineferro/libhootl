@@ -1,0 +1,5 @@
+version 1
+encoded by JSON
+. struct
+.on bool
+.since time.Time

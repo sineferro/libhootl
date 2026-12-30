@@ -1,0 +1,4 @@
+apiVersion: lamp/v1
+kind: House
+rooms: [hall, kitchen]
+offAfter: 30m # a lamp that nobody has switched off by then goes off by itself

@@ -1,0 +1,34 @@
+name: build
+# Every package and its tests, built and vetted on each system that it is for: on every push to main, by hand, and on every pull
+# request, through full.yml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  # A commit on main has a group of its own, as a release needs every run of it.
+  group: build-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+jobs:
+  cross:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, darwin, freebsd, netbsd, openbsd]
+    name: build ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A key is saved once, by the first job to end that has it, so each workflow has its own: under a shared one a job may
+          # find only what another compiled.
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/build.yml
+      - run: make cross CROSS_OS=${{ matrix.os }}
