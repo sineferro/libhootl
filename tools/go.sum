@@ -20,7 +20,7 @@ github.com/pierrec/lz4/v4 v4.2.0/go.mod h1:R7aiqKav9M7+k1JW19D7y7rcavDvw9Te/YTdF
 github.com/pkg/xattr v0.4.12 h1:rRTkSyFNTRElv6pkA3zpjHpQ90p/OdHQC1GmGh1aTjM=
 github.com/pkg/xattr v0.4.12/go.mod h1:di8WF84zAKk8jzR1UBTEWh9AUlIZZ7M/JNt8e9B6ktU=
 github.com/russross/blackfriday/v2 v2.1.0/go.mod h1:+Rmxgy9KzJVeS9/2gXHxylqXiyQDYRxCVz55jmeOWTM=
-github.com/sineferro/libhootl v0.3.0 h1:1dya/t+59CCZLBhr9tR9w4lR9mLd7JpjoXZE6qTpnSU=
+github.com/sineferro/libhootl v0.3.0 h1:1ZT68mhMPNOqDYJwCZ4y7IMVGrE/gmCGmjBSpAqI9jw=
 github.com/sineferro/libhootl v0.3.0/go.mod h1:2V9gDkrz6+X8NSCh/2fseqngs8KR2CeKk8fgHvFWEM8=
 github.com/sirupsen/logrus v1.9.4 h1:TsZE7l11zFCLZnZ+teH4Umoq5BhEIfIzfRDZ1Uzql2w=
 github.com/sirupsen/logrus v1.9.4/go.mod h1:ftWc9WdOfJ0a92nsE2jF5u5ZwH8Bv2zdeOC42RjbV2g=

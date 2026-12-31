@@ -138,8 +138,8 @@ func backslashAt(t string, i int) (string, int) {
 		if at+digits > len(t) || !allHex(t[at:at+digits]) {
 			return 0, false
 		}
-		n, _ := strconv.ParseUint(t[at:at+digits], 16, 32)
-		return rune(n), true //nolint:gosec // it has eight hex digits at most, and four where they are a rune
+		n, _ := strconv.ParseUint(t[at:at+digits], 16, 16)
+		return rune(n), true //nolint:gosec // it has 16 bits
 	}
 	switch c := t[i+1]; c {
 	case '"', '\\', '/', '\'', '&':
