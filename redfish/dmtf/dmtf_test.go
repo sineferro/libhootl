@@ -138,10 +138,31 @@ func TestBaseMessage(t *testing.T) {
 	}
 }
 
+func TestEvents(t *testing.T) {
+	e, ok := SensorEvent("ReadingAboveUpperCriticalThreshold")
+	if !ok || e.ID != "SensorEvent.1.2.ReadingAboveUpperCriticalThreshold" || e.Severity != "Critical" {
+		t.Errorf("SensorEvent = %+v, %v", e, ok)
+	}
+	want := "Sensor 'S' reading of 95.0 (Cel) is above the 90 upper critical threshold."
+	if got := e.Fill("S", "95.0", "Cel", "90"); got != want {
+		t.Errorf("Fill = %q, want %q", got, want)
+	}
+	if e, ok := ResourceEvent("ResourceStatusChangedOK"); !ok || e.ID != "ResourceEvent.1.5.ResourceStatusChangedOK" ||
+		e.Severity != "OK" {
+		t.Errorf("ResourceEvent = %+v, %v", e, ok)
+	}
+	for name, of := range map[string]func(string) (Event, bool){"ResourceStatusChangedOK": SensorEvent, "": SensorEvent,
+		"SensorRestored": ResourceEvent, "1.5.ResourceStatusChangedOK": ResourceEvent} {
+		if e, ok := of(name); ok || e != (Event{}) {
+			t.Errorf("%q is a message of the other registry: %+v", name, e)
+		}
+	}
+}
+
 // TestData checks that nobody changed the files by hand, and that all of a file is read.
 func TestData(t *testing.T) {
 	for name, file := range map[string]string{"names.txt": namesFile, "properties.txt": propertiesFile,
-		"messages.txt": messagesFile} {
+		"messages.txt": messagesFile, "events.txt": eventsFile} {
 		_, rest, _ := strings.Cut(file, "\n# sha256 of the lines below: ")
 		sum, body, _ := strings.Cut(rest, "\n")
 		if got := sha256.Sum256([]byte(body)); hex.EncodeToString(got[:]) != sum {
@@ -174,14 +195,19 @@ func TestData(t *testing.T) {
 	if p, w, m := len(names.properties.exact), len(names.words.exact), len(messages.byID); p < 3000 || w <= p || m != 125 {
 		t.Errorf("%d properties, %d words and %d messages", p, w, m)
 	}
+	SensorEvent("")
+	if n := len(events.byName); n != 49 {
+		t.Errorf("%d messages of events, want 19 of sensors and 30 of resources", n)
+	}
 }
 
 // TestDataIsLeftOut checks that a program has only the data that it asks for.
 func TestDataIsLeftOut(t *testing.T) {
 	marks := map[string]string{"names": "\nPasswordExpiration\n", "properties": "\n/PowerState 1.",
-		"messages": "PropertyValueNotInList\t"}
+		"messages": "PropertyValueNotInList\t", "events": "SensorEvent.1.2.SensorRestored\t"}
 	for call, has := range map[string]string{"dmtf.Message{}.Fill()": "", "dmtf.Words().Has(``)": "names",
-		"dmtf.ReadOnly(``, ``)": "properties", "dmtf.BaseMessage(``)": "messages"} {
+		"dmtf.ReadOnly(``, ``)": "properties", "dmtf.BaseMessage(``)": "messages", "dmtf.SensorEvent(``)": "events",
+		"dmtf.ResourceEvent(``)": "events"} {
 		dir := t.TempDir()
 		source := "package main\n\nimport \"github.com/sineferro/libhootl/redfish/dmtf\"\n\nfunc main() { " + call + " }\n"
 		if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(source), 0o600); err != nil {

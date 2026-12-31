@@ -84,12 +84,34 @@ func TestRedactHeader(t *testing.T) {
 		{"WWW-Authenticate", `Digest realm="lab", nonce="n0nce"`, `Digest realm="<redacted:3>", nonce="<redacted:5>"`},
 		{"Authentication-Info", "s3cretInfo", "<redacted:10>"},
 		{"Content-Type", "application/json", "application/json"},
+		{"Location", `https://RV\rv:ta"ll-1@h/a?b=c`, `https://<redacted:5>:<redacted:7>@h/a?b=c`},
+		{"content-location", "//rv@h/a", "//<redacted:2>@h/a"},
+		{"Referer", "smb://rv:4471/tall-1@h/a", "smb://<redacted:14>@h/a"},
+		{"Location", "https://rv:P@ss/word@h/a", "https://<redacted:12>@h/a"},
+		{"Location", "https://rv@h:8443/logo@x.example", "https://<redacted:14>@x.example"},
+		{"Location", "https://rv@h:8443/logo@2x.png", "https://<redacted:2>@h:8443/logo@2x.png"},
+		{"Location", "rv:tall-1@h/a", "<redacted:9>@h/a"},
+		{"Location", "https:/rv:tall-1@h/a", "https:/<redacted:2>:<redacted:6>@h/a"},
+		{"Location", "/login?a=b&next=https%3A%2F%2Frv%3Atall-1%40h%2Fa", "/login?a=b&next=<redacted:33>"},
+		{"Location", "/login?next=https%253A%252F%252Frv%253Atall-1%2540h", "/login?next=<redacted:39>"},
+		{"Location", "https:///rv:tall-1@h", "https:///<redacted:2>:<redacted:6>@h"},
+		{"Via", "1.1 rv:tall-1@h:3128", "1.1 <redacted:9>@h:3128"},
+		{"Host", "rv:tall-1@h", "<redacted:2>:<redacted:6>@h"},
+		{"x-forwarded-host", "rv:tall-1@h", "<redacted:2>:<redacted:6>@h"},
+		{"Host", "h.example:8443", "h.example:8443"},
+		{"Link", `<https://rv:tall-1@h/a>; rel="x", <https://rv:tall-1@h/b>`,
+			`<https://<redacted:2>:<redacted:6>@h/a>; rel="x", <https://<redacted:2>:<redacted:6>@h/b>`},
+		{"Refresh", "0; url=https://rv:tall-1@h/a", "0; url=https://<redacted:2>:<redacted:6>@h/a"},
+		{"Location", "https://<redacted:2>:<redacted:6>@h/a", "https://<redacted:2>:<redacted:6>@h/a"},
+		{"Location", "/redfish/v1/Systems/a@b?c=d", "/redfish/v1/Systems/a@b?c=d"},
 		{"X-Auth-Token", "", "<redacted:0>"},
 		{"X-Auth-Token", "<redacted:12>", "<redacted:12>"},
 		{"X-Auth-Token", "<redacted:12>x", "<redacted:14>"},
 	} {
 		if got := RedactHeader(c.name, c.v, []string{"x-vendor-key"}); got != c.want {
 			t.Errorf("%s: %q became %q, want %q", c.name, c.v, got, c.want)
+		} else if again := RedactHeader(c.name, got, []string{"x-vendor-key"}); again != got && !strings.HasSuffix(c.v, ">x") {
+			t.Errorf("%s: %q became %q the second time", c.name, got, again)
 		}
 	}
 	if got := RedactHeader("X-Vendor-Key", "v", nil); got != "v" {
@@ -117,6 +139,7 @@ func TestSecrets(t *testing.T) {
 		{"Cookie", "a=one1; b=two2", []string{"one1", "two2"}},
 		{"WWW-Authenticate", `Digest realm="SYN-Unit Q7700", nonce="n0nce", qop="auth"`, []string{"n0nce"}},
 		{"Content-Type", "application/json", nil},
+		{"Location", "https://rv:tall%2F1@h/a, https://<redacted:2>:<redacted:6>@h/a", []string{"tall/1"}},
 		{"X-Auth-Token", "<redacted:12>", nil},
 		{"Set-Cookie", "<redacted:5>", nil},
 		{"X-Auth-Token", "<redacted:5>x", []string{"<redacted:5>x"}},

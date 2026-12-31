@@ -26,12 +26,13 @@ func TestRead(t *testing.T) {
 		"2b0c7a51-6d3e-4f82-9a17-c45e08d1f36b": uuid, "2B0C7A516D3E4F829A17C45E08D1F36B": uuid,
 		"2b0c7a51_6d3e_4f82_9a17_c45e08d1f36b": uuid,
 		"02005e0300A1b2c3":                     guidDigits, "1234567890123456": "1234567890123456",
+		"1111:1111:1111:1111": "1111111111111111",
 	}
 	for _, s := range guidSpellings {
 		cases[s] = guidDigits
 	}
 	for _, none := range []string{
-		"", "0x", "00:00:00:00:00:00", "FF-FF-FF-FF-FF-FF", "0x0000000000000000", "ffff:ffff:ffff:ffff", "1111:1111:1111:1111",
+		"", "0x", "00:00:00:00:00:00", "FF-FF-FF-FF-FF-FF", "0x0000000000000000", "ffff:ffff:ffff:ffff",
 		"00000000-0000-0000-0000-000000000000", "02005e0300a1b2c", "02005e0300a1b2c3d", "0x02005e0300a1b2c",
 		"02:00:5e:03:00:a1:b2",
 		"0200:5e03-00a1:b2c3", "02:00:5e:03-00:a1:b2:c3", "0200.5e03.00a1.b2c3", "0200:5e03:00a1:b2cg", " 02005e0300a1b2c3",
@@ -63,7 +64,7 @@ func TestReadAny(t *testing.T) {
 
 func TestPlaceholder(t *testing.T) {
 	for digits, want := range map[hwid.Digits]bool{"": true, "0": true, "ffffffffffff": true, "00000000000f": false,
-		"0ffffffffffff": false, "\xff\xff": true} {
+		"0ffffffffffff": false, "111111111111": false, "aaaaaaaaaaaa": false} {
 		if digits.Placeholder() != want {
 			t.Errorf("%q is a placeholder: %v, want %v", digits, !want, want)
 		}

@@ -5,15 +5,21 @@ GO       ?= go
 GOLANGCI ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 FUZZTIME ?= 30s
 CROSS_OS ?= linux darwin freebsd netbsd openbsd
+# What reads files and descriptions of hardware also runs in a browser.
+BROWSER  := ./clock ./encoding/... ./files/bounded ./files/wholefile ./files/yamlfile ./hwid ./ipmi/... ./net/rmcp ./net/wire \
+	./pcie/pci ./redact/credential ./redact/replace ./redact/textform ./redfish ./redfish/dmtf
 # COUNT=1 runs every test again. Without it, Go keeps the result of a test whose package and inputs have not changed.
 COUNT    ?=
+# tools/ is a module of its own, which ./... does not reach. Its go.work builds it with the library beside it.
+TOOLS     = GOWORK=$(CURDIR)/tools/go.work $(GO) -C tools
 TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 
-.PHONY: test test-action test-clock race e2e fuzz fmt lint cross check verdict release-check help
+.PHONY: test test-action test-clock race e2e fuzz fmt lint cross archives check verdict release-check help
 
-## test: every test, those of the repository itself too
+## test: every test, those of the repository itself and of tools/ too
 test:
 	$(GO) test $(TESTFLAGS) ./...
+	$(TOOLS) test $(TESTFLAGS) ./...
 
 ## test-action: actions/run-release, run as GitHub would run it. It needs Linux and node
 test-action:
@@ -26,6 +32,7 @@ test-clock:
 ## race: the same as test, under the race detector
 race:
 	$(GO) test -race $(TESTFLAGS) ./...
+	$(TOOLS) test -race $(TESTFLAGS) ./...
 
 ## e2e: the tests against ipmitool and against the QEMU of the directory LIBHOOTL_QEMU, which fail without them
 e2e: export LIBHOOTL_E2E := required
@@ -35,11 +42,13 @@ e2e:
 
 ## fuzz: run each fuzz target for FUZZTIME (default 30s); test runs only their seeds
 fuzz:
-	@failed=""; pkgs=$$($(GO) list ./...) || exit 1; for pkg in $$pkgs; do \
-		list=$$($(GO) test -list '^Fuzz' $$pkg) || { echo "fuzz: cannot list $$pkg"; exit 1; }; \
-		for target in $$(grep '^Fuzz' <<<"$$list" || true); do \
-			echo "$$pkg $$target"; \
-			$(GO) test -run '^$$' -fuzz "^$$target$$" -fuzztime $(FUZZTIME) $$pkg || failed="$$failed $$pkg.$$target"; \
+	@library() { $(GO) "$$@"; }; tools() { $(TOOLS) "$$@"; }; failed=""; for of in library tools; do \
+		pkgs=$$($$of list ./...) || exit 1; for pkg in $$pkgs; do \
+			list=$$($$of test -list '^Fuzz' $$pkg) || { echo "fuzz: cannot list $$pkg"; exit 1; }; \
+			for target in $$(grep '^Fuzz' <<<"$$list" || true); do \
+				echo "$$pkg $$target"; \
+				$$of test -run '^$$' -fuzz "^$$target$$" -fuzztime $(FUZZTIME) $$pkg || failed="$$failed $$pkg.$$target"; \
+			done; \
 		done; \
 	done; \
 	if [ -n "$$failed" ]; then echo "fuzz failures:$$failed"; exit 1; fi
@@ -47,22 +56,32 @@ fuzz:
 ## fmt: rewrite files with the configured formatters (gofmt)
 fmt:
 	$(GO) run $(GOLANGCI) fmt
+	$(TOOLS) run $(GOLANGCI) fmt
 
+# go mod tidy does not know go.work, and so fails for tools/ while that needs what no release of the library has yet.
+# release-check runs it.
 ## lint: gofmt, go mod tidy, go vet and golangci-lint (.golangci.yml)
 lint:
 	test -z "$$(gofmt -l .)"
 	$(GO) mod tidy -diff
 	$(GO) vet ./...
 	$(GO) run $(GOLANGCI) run
+	$(TOOLS) vet ./...
+	$(TOOLS) run $(GOLANGCI) run
 
-## cross: every package builds and vets, tests included, on each unix of CROSS_OS
+## cross: every package builds and vets, tests included, on each unix of CROSS_OS, and the packages BROWSER build for a browser
 cross:
 	@set -e; for os in $(CROSS_OS); do echo "cross: $$os"; export GOOS=$$os GOARCH=amd64; \
-		$(GO) build ./...; $(GO) vet ./...; done
+		$(GO) build ./...; $(GO) vet ./...; $(TOOLS) build ./...; $(TOOLS) vet ./...; done
+	GOOS=js GOARCH=wasm $(GO) build $(BROWSER)
+
+## archives: what a release of tools/ has, into local/archives, with the library beside it. It needs GNU tar
+archives:
+	scripts/build-tools.sh local/archives
 
 ## check: all that CI runs but e2e, with no test result from the cache
 check: COUNT := 1
-check: lint cross test test-action test-clock race
+check: lint cross archives test test-action test-clock race
 	@echo 'check: passed. CI also runs, and this did not:'
 	@echo '  make e2e  needs a QEMU and ipmitool'
 	@echo '  actions/run-release, used in a job of GitHub, where make test-action has a stand-in for that'
@@ -72,12 +91,14 @@ verdict:
 	@[ -n "$$RESULTS" ] || { echo 'verdict: RESULTS is empty'; exit 1; }
 	@for r in $$RESULTS; do [ "$$r" = success ] || { echo "a run ended $$r"; exit 1; }; done
 
-## release-check: ask whether the tag VERSION=vX.Y.Z may be pushed. It pushes nothing. Needs gh
+## release-check: ask whether the tag VERSION=vX.Y.Z, or tools/vX.Y.Z, may be pushed. It pushes nothing. Needs gh
 release-check: export VERSION := $(VERSION)
 release-check:
 	@no() { echo "release-check: $$*" >&2; exit 1; }; \
 	n='(0|[1-9][0-9]*)'; \
-	[[ $$VERSION =~ ^v[01]\.$$n\.$$n(-rc\.$$n)?$$ ]] || no "give VERSION=vX.Y.Z or vX.Y.Z-rc.N, below v2"; \
+	[[ $$VERSION =~ ^(tools/)?v[01]\.$$n\.$$n(-rc\.$$n)?$$ ]] || \
+		no "give VERSION=vX.Y.Z or vX.Y.Z-rc.N, below v2, with tools/ before it for the tools"; \
+	dir=.; [[ $$VERSION != tools/* ]] || dir=tools; \
 	changed=$$(git status --porcelain) || no "git status failed"; \
 	[ -z "$$changed" ] || no "the tree is not clean"; \
 	sha=$$(git rev-parse HEAD) || no "there is no commit"; \
@@ -87,8 +108,9 @@ release-check:
 	tag=$$(git ls-remote origin "refs/tags/$$VERSION") || no "origin does not answer"; \
 	[ -z "$$tag" ] || no "there is a tag $$VERSION on origin already"; \
 	! grep -iE 'not (yet )?released|unreleased' README.md || no "README.md says that there is no release"; \
-	! grep -E '^[[:space:]]*(replace|exclude)([[:space:]]|$$)' go.mod || no "go.mod replaces or excludes a module"; \
-	$(GO) mod tidy -diff || no "go.mod is not tidy"; \
+	! grep -E '^[[:space:]]*(replace|exclude)([[:space:]]|$$)' $$dir/go.mod || no "$$dir/go.mod replaces or excludes a module"; \
+	GOWORK=off $(GO) -C $$dir mod tidy -diff || no "$$dir/go.mod is not tidy, or names a library without what the tools need"; \
+	[ $$dir = . ] || GOWORK=off $(GO) -C tools test ./... || no "the tools fail with the library that tools/go.mod names"; \
 	n=$$(gh run list --workflow ci.yml --branch main --commit "$$sha" --status success --json databaseId --jq length) || \
 		no "gh cannot list the runs of ci"; \
 	[ "$$n" -gt 0 ] || no "ci has not passed on $$sha"; \

@@ -89,7 +89,14 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | What | At most | Constant | Past it |
 |---|---|---|---|
 | Secrets that overlap, which are replaced as one | 64 KiB | `credential.maxSpan` | They are replaced as several |
+| Bytes from the end of a word, or from a quote that may end a URL, to the `@` of a login | 128 | `texturl.maxAway` | It is not looked for |
+| URLs in a header that each stand in the query of the one before | 3 | `credential.maxWithin` | A login in a deeper one stays |
 | Objects and arrays within one another | 10000 | `credential.maxNest` | What is deeper is read as text, and not as JSON |
+| Bytes of all values to replace | 256 MiB | `replace.maxValues` | `ErrTooMuch` |
+| Bytes of the secrets among them that are looked for | 1 MiB | `replace.maxSecrets` | `ErrTooMuch` |
+| Bytes of a text whose values are replaced | 1024 MiB | `replace.maxText` | It is hidden whole |
+| Base64 within base64 | 2 | `replace.maxPacked` | One that is a level deeper is hidden, with what is around it. Deeper still it is left, and not told of |
+| Times that a text is read again after a replacement | 3 | `replace.maxPasses` | A value that a replacement set free is left, and told of |
 
 ## IPMI
 
@@ -99,6 +106,7 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | The bytes of a user's name | 16 | `rmcp.maxName` | `ErrNameLength` |
 | The bytes of a password | 20 | `rmcp.keySize` | `ErrKeyLength` |
 | The bytes of a message over KCS, each way | 300 | `inband.maxKCS` | An error |
+| The bytes of a message over BT, without its length and number | 254 | `inband.maxBT` | An error |
 | The bytes of a message over SSIF, each way | 255 | `inband.maxSSIF` | An error |
 | The bytes of a message of a server to the program that is its controller | 300 | `extern.MaxMessage` | It gets no answer |
 
@@ -116,6 +124,20 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | A line of one | 64 KiB | `pci.maxLine` | The listing is refused |
 | Functions of a computer | 16384 | `pci.maxFunctions` | The listings are refused |
 | Root buses, to compare two computers | 1024 | `pci.maxRoots` | They are not compared |
+
+## Archives of cpio
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| The bytes of a name with its zero byte | 4096 | `cpio.maxName` | `ErrArchive`, or `ErrEntry` for one to be written |
+
+## Device trees
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| Nodes within one another | 64 | `fdt.maxDepth` | `ErrTree`, or `ErrName` for one to be added |
+| Numbers of 32 bits in an address, or in a size | 4 | `fdt.maxCells` | It counts as not said |
+| The bytes of a name | 255 | `fdt.maxName` | `ErrTree`, or `ErrName` for one to be written |
 
 ## PLDM over MCTP
 
@@ -153,6 +175,7 @@ What is over a limit is dropped or refused, and told to `Config.Log` once for ea
 | The time that the firmware has for the warning of a reset | 1 s | `espi.stepBound` | The reset begins without it |
 | The time that the emulator has to confirm a reset | 1 s | `espi.stepBound` | The host goes on without it |
 | The time that `Settle` waits | 2 s | `espi.settleBound` | It returns `false` |
+| The time that `Send` waits for the firmware to have a free buffer | 5 s | `espi.takeBound` | It returns `ErrSlow` |
 | Data in one access of a PCI function | 64 KiB | `vfiouser.MaxTransfer` | The access is refused. A longer message ends the connection |
 | Descriptors with one message | 8 | `vfiouser.maxFDs` | The connection ends |
 | Pieces of the machine's memory | 1024 | `vfiouser.maxMaps` | The piece is refused |

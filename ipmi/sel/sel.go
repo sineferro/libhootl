@@ -80,8 +80,9 @@ type Event struct {
 }
 
 const (
-	deassertion = 0x80
-	messageAt   = 12 // where a record has what a MessageId is of
+	deassertion    = 0x80
+	thresholdEvent = 0x01
+	messageAt      = 12 // where a record has what a MessageId is of
 )
 
 // Record is the record of the event, of no id and no time yet. An EventType is of 7 bits.
@@ -99,6 +100,21 @@ func (e Event) Record() Record {
 func (r Record) Event() Event {
 	return Event{Generator: binary.LittleEndian.Uint16(r[7:]), SensorType: r[10], SensorNumber: r[11],
 		EventType: r[12] &^ deassertion, Deassert: r[12]&deassertion != 0, Data: [3]byte(r[13:])}
+}
+
+// Crossing is e as the event of a sensor whose reading passed a threshold, or where e is a Deassert came back past it. threshold
+// is the number of the threshold's bit in what records.Full.Compare gives: 0 to 2 for the lower non-critical, critical and
+// non-recoverable one, which the reading goes below, and 3 to 5 for the upper ones, which it goes above. The data has the raw
+// values of the reading and of the threshold.
+func (e Event) Crossing(threshold int, reading, limit uint8) Event {
+	const readingAndThreshold = 0x50 // what the two bytes after the offset are
+	offset := 2 * threshold
+	if threshold >= 3 {
+		offset++
+	}
+	e.EventType = thresholdEvent
+	e.Data = [3]byte{readingAndThreshold | uint8(offset&0x0f), reading, limit}
+	return e
 }
 
 // MessageID is what DMTF's MessageId has of a record of the event: 0x and its last four bytes, the type, the direction and the
@@ -121,8 +137,8 @@ func EventOfMessage(id string) (Event, bool) {
 
 // EntryCode is the word of DMTF for what the event says happened. One that has no word but its direction has that.
 func (e Event) EntryCode() string {
-	const threshold, offset = 0x01, 0x0f
-	if n := int(e.Data[0] & offset); e.EventType == threshold && n < len(thresholdCodes) && !e.Deassert {
+	const offset = 0x0f
+	if n := int(e.Data[0] & offset); e.EventType == thresholdEvent && n < len(thresholdCodes) && !e.Deassert {
 		return thresholdCodes[n]
 	}
 	if e.Deassert {

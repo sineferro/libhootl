@@ -43,6 +43,13 @@ var (
 		once sync.Once
 		byID map[string]Message
 	}
+
+	//go:embed events.txt
+	eventsFile string
+	events     struct {
+		once   sync.Once
+		byName map[string]Event
+	}
 )
 
 // Names is a set of names. The zero value is empty.
@@ -226,13 +233,49 @@ type Message struct{ Severity, Text, Resolution string }
 func BaseMessage(id string) (Message, bool) {
 	messages.once.Do(func() {
 		messages.byID = map[string]Message{}
-		for line := range lines(messagesFile) {
-			f := strings.Split(line, "\t")
-			messages.byID[f[0]] = Message{Severity: f[1], Text: f[2], Resolution: f[3]}
+		for id, m := range readMessages(messagesFile) {
+			messages.byID[id] = m
 		}
 	})
 	m, ok := messages.byID[id]
 	return m, ok
+}
+
+func readMessages(file string) iter.Seq2[string, Message] {
+	return func(yield func(string, Message) bool) {
+		for line := range lines(file) {
+			f := strings.Split(line, "\t")
+			if !yield(f[0], Message{Severity: f[1], Text: f[2], Resolution: f[3]}) {
+				return
+			}
+		}
+	}
+}
+
+// Event is a message of a registry whose messages tell of something that happened, and not of a request. ID is its MessageId,
+// such as SensorEvent.1.2.SensorRestored.
+type Event struct {
+	ID string
+	Message
+}
+
+// SensorEvent returns a message of the SensorEvent registry, which has those of a sensor's reading and its thresholds. name is
+// the last part of the MessageId. It returns false if there is no such message.
+func SensorEvent(name string) (Event, bool) { return event("SensorEvent", name) }
+
+// ResourceEvent is SensorEvent for the ResourceEvent registry, which has the messages of a resource that changed or failed.
+func ResourceEvent(name string) (Event, bool) { return event("ResourceEvent", name) }
+
+func event(registry, name string) (Event, bool) {
+	events.once.Do(func() {
+		events.byName = map[string]Event{}
+		for id, m := range readMessages(eventsFile) {
+			registry, _, _ := strings.Cut(id, ".")
+			events.byName[registry+id[strings.LastIndexByte(id, '.'):]] = Event{id, m}
+		}
+	})
+	e, ok := events.byName[registry+"."+name]
+	return e, ok
 }
 
 // Fill returns the text with these arguments in it. An argument that itself has %1 in it stays as it is.

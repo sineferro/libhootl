@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -31,6 +32,7 @@ func shell(t *testing.T, dir, script string) {
 	t.Helper()
 	cmd := exec.CommandContext(t.Context(), "sh", "-euc", script)
 	cmd.Dir = dir
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, "GIT_") })
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%s: %v\n%s", script, err, out)
 	}
@@ -73,6 +75,20 @@ func misspelt(t *testing.T, env string) (program, commit string) {
 		t.Fatal(err)
 	}
 	return filepath.Join(dir, "program"), string(text[:7])
+}
+
+// A test that runs from a hook of git gets variables that name the repository of the hook.
+func TestRepositoryOfCaller(t *testing.T) {
+	callers := filepath.Join(t.TempDir(), "callers")
+	t.Setenv("GIT_DIR", callers)
+	t.Setenv("GIT_INDEX_FILE", callers+".index")
+	program, _ := misspelt(t, "")
+	if _, err := os.Stat(filepath.Join(filepath.Dir(program), ".git", "index")); err != nil {
+		t.Error(err)
+	}
+	if left, _ := filepath.Glob(callers + "*"); left != nil {
+		t.Errorf("it wrote %v", left)
+	}
 }
 
 func TestCheck(t *testing.T) {

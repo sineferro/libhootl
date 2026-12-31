@@ -2,11 +2,11 @@
 
 // Package espi plays the chipset of a server for the management controller that a QEMU emulates. On a real board, the two are
 // connected by the eSPI bus. Through it, the controller's firmware sees whether the server is on or in reset, asks for the
-// chipset's temperature and clock, and reads and writes the chipset's flash.
+// chipset's temperature and clock, and reads and writes the chipset's flash. Either end can send the other a message.
 //
 // Make a Host with New. Connect to the socket of QEMU's device espi-extern, and run Serve with the connection. Call Set each
 // time the server's power changes. Set does not wait for the firmware. Call Settle if you need to know that the firmware can see
-// the change.
+// the change. Send sends a message to the firmware.
 //
 // The device works with the eSPI controller of an AST2600. QEMU itself does not have it. It is in the builds of
 // github.com/sineferro/qemu-build, from 11.2.0-sineferro-4 on.
@@ -82,14 +82,19 @@ type Computer struct {
 }
 
 // Config has the settings of a Host. The zero value works. Serve calls the functions and writes to Log, one at a time, and the
-// bus stands still until they return. They may call the Host. A call of Settle there waits in vain.
+// bus stands still until they return. They may call the Host. A call of Settle or Send there waits in vain.
 type Config struct {
 	Clock       clock.Clock        // measures the timeouts; nil means the real clock
 	Temperature func() (int, bool) // the chipset's temperature in degrees Celsius, or false if unknown; nil means unknown
 	Now         func() time.Time   // the time that the server's clock shows; nil means the time of Clock
 	Log         *slog.Logger       // receives warnings, each of them only once; nil drops them
 	Flash       *Flash             // the chipset's flash; nil means that the firmware cannot reach one
-	identity    func() uint64      // for tests; nil means random
+	// Answer is given each message of the firmware that asks for neither the temperature nor the clock, in the form that Send
+	// takes. It returns the answer, or nil if there is to be none, and false if it does not know the message, which is then
+	// logged. Nil knows no message.
+	Answer func(message []byte) (answer []byte, known bool)
+
+	identity func() uint64 // for tests; nil means random
 }
 
 // phase is what the host waits for before it changes more wires.
@@ -114,6 +119,8 @@ type Host struct {
 	mu      sync.Mutex
 	link    link
 	answers [][]byte
+	sends   []*sending // that wait for their turn
+	sending *sending   // the one that waits for the emulator to take its message, or nil
 	want    Computer
 	logged  map[string]bool
 	// changed is closed and replaced when the wires show the computer, and when the connection ends.
@@ -132,10 +139,12 @@ type Host struct {
 	request    *access
 	completion []byte
 	// state is what the emulator last reported. It stays when the connection ends: the next report has another count of restarts
-	// if the firmware restarted in the meantime. counted is true if state came from this same emulator. Only then can the two
-	// counts be compared.
-	state   state
-	counted bool
+	// if the firmware restarted in the meantime. counted is true if state came from this same emulator, whose id is emulator.
+	// Only then can the two counts be compared.
+	state    state
+	counted  bool
+	emulator uint64
+	refused  bool // the last connection ended between the emulator's hello and its state
 
 	// The rest is for the current connection, and begin sets it anew.
 	connected  bool
@@ -179,9 +188,14 @@ func (h *Host) Set(c Computer) {
 	h.mu.Lock()
 	h.want = c
 	h.mu.Unlock()
+	h.wake()
+}
+
+// wake has Serve look at what is wanted.
+func (h *Host) wake() {
 	select {
 	case h.nudge <- struct{}{}:
-	default: // the host has not looked since the last Set, and will find this one
+	default: // the host has not looked since the last time, and will find this too
 	}
 }
 
@@ -307,8 +321,11 @@ func (h *Host) begin() {
 func (h *Host) end() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.met && !h.stated {
-		h.link.renew(h.cfg.identity()) // it did not accept this end's counts, and would not next time either
+	// An emulator that does not accept this end's counts ends the connection there, and would again. Once may be chance.
+	if again := h.refused; h.met && !h.stated {
+		if h.refused = !again; again {
+			h.link.renew(h.cfg.identity())
+		}
 	}
 	h.connected = false
 	h.moves++
@@ -378,7 +395,16 @@ func (h *Host) take(f frame) error {
 	case typeFlash:
 		return h.requested(f.body)
 	case typeTaken:
-		return h.link.gone(f.body)
+		if err := h.link.gone(f.body); err != nil {
+			return err
+		}
+		if f.body[0] == oobChannel.code() {
+			var lost error
+			if f.body[1] != 0 {
+				lost = ErrReset // the emulator threw it away
+			}
+			h.finish(lost)
+		}
 	default:
 		return ErrFrame
 	}
@@ -396,10 +422,16 @@ func (h *Host) meet(b []byte) error {
 		return err
 	}
 	if fresh {
-		h.forget() // this is another emulator, whose firmware did not ask for anything yet
-		h.counted = false
+		if h.counted && them.id == h.emulator { // it goes on, and only the counts of the two ends begin anew
+			h.finish(ErrUnsure)
+			h.dropAnswers()
+		} else { // its firmware did not ask for anything yet
+			h.finish(ErrReset)
+			h.forget()
+			h.counted = false
+		}
 	}
-	h.met = true
+	h.met, h.emulator = true, them.id
 	return nil
 }
 
@@ -407,6 +439,9 @@ func (h *Host) meet(b []byte) error {
 //
 // The firmware may have restarted, even while nobody was connected. It has then forgotten its requests, so their answers are
 // dropped. Otherwise the messages that the last connection left untaken are sent again.
+//
+// The hello has told whether the message of a Send was taken before the last connection ended. If the firmware restarted, nobody
+// knows whether that was before or after. While the connection lasts, the emulator's word on the message is still to come.
 //
 // If the bus is in reset again, the controller has lost its configuration and the wires. The host ends the reset, and sets
 // everything up again after it.
@@ -417,11 +452,19 @@ func (h *Host) restate(s state) {
 		h.acked = false
 	}
 	if !h.stated {
+		switch taken := h.link.free(oobChannel); {
+		case taken && another:
+			h.finish(ErrUnsure)
+		case taken:
+			h.finish(nil)
+		case another:
+			h.finish(ErrReset)
+		}
 		for _, f := range h.link.untaken(another) {
 			h.say(f)
 		}
 	}
-	h.state, h.stated, h.counted = s, true, true
+	h.state, h.stated, h.counted, h.refused = s, true, true, false
 	if h.configured && !s.released {
 		h.configured, h.phase, h.acked = false, still, false
 		h.say(frame{typeReset, []byte{1}})
@@ -431,8 +474,21 @@ func (h *Host) restate(s state) {
 	}
 }
 
-// forget drops the firmware's requests and the answers that were not sent.
-func (h *Host) forget() { h.answers, h.question, h.request, h.completion = nil, nil, nil, nil }
+// dropAnswers drops the firmware's requests and the answers that were not sent.
+func (h *Host) dropAnswers() { h.answers, h.question, h.request, h.completion = nil, nil, nil, nil }
+
+// forget is dropAnswers for a firmware that is another now. It also ends each Send that began before that and whose message has
+// not gone out. One that began before there was any firmware goes on.
+func (h *Host) forget() {
+	h.dropAnswers()
+	if !h.counted {
+		return
+	}
+	for _, s := range h.sends {
+		s.done <- ErrReset
+	}
+	h.sends = nil
+}
 
 var channelNames = [...]string{"peripheral", "virtual wires", "OOB messages", "flash access"}
 
@@ -466,15 +522,25 @@ func (h *Host) asked(body []byte) error {
 
 // reply queues the answer to a packet from the firmware.
 func (h *Host) reply(packet []byte) {
-	a, known := h.cfg.answer(packet)
-	if !known {
+	var a []byte
+	known := packet[0] == cycleOOB
+	if known {
+		a, known = h.cfg.answer(packet[packetHeader:])
+	}
+	switch {
+	case !known:
 		h.log("the firmware asked the chipset over eSPI for what it does not know: it gets no answer")
+		return
+	case a == nil:
+		return
+	case !sendable(a):
+		h.log("an answer to the firmware over eSPI has a length that the bus does not allow: it is not sent")
 		return
 	}
 	h.mu.Lock()
 	full := len(h.answers) == maxAnswers
 	if !full {
-		h.answers = append(h.answers, a)
+		h.answers = append(h.answers, oobMessage(packet[1]&0xf0, a))
 	}
 	h.mu.Unlock()
 	if full {
@@ -493,9 +559,15 @@ func (h *Host) step(now time.Time) (out []byte, due time.Time) {
 		}
 		for h.move(now) {
 		}
-		if h.state.oob&channelUp == channelUp && h.link.free(oobChannel) && len(h.answers) > 0 {
-			h.say(h.link.send(oobChannel, h.answers[0]))
-			h.answers = h.answers[1:]
+		if h.state.oob&channelUp == channelUp && h.link.free(oobChannel) {
+			switch {
+			case len(h.answers) > 0:
+				h.say(h.link.send(oobChannel, h.answers[0]))
+				h.answers = h.answers[1:]
+			case len(h.sends) > 0:
+				h.sending, h.sends = h.sends[0], h.sends[1:]
+				h.say(h.link.send(oobChannel, h.sending.body))
+			}
 		}
 		if h.state.flash&channelUp == channelUp && h.link.free(flashChannel) && h.completion != nil {
 			h.say(h.link.send(flashChannel, h.completion))

@@ -159,6 +159,19 @@ they have received, and `link` sends the rest again.
 **Trap.** Firmware may never acknowledge the warning of a reset. The host goes on after `stepBound`, as a chipset does. It does
 not wait longer to be on the safe side, as the server would then never go off.
 
+**Trap.** A message that has gone out cannot be taken back. If its `Send` has given up, the next message still waits for the
+emulator's word on it, and that word must not end the `Send` of the next. The emulator also says so of a message that it threw
+away in a reset, which is no success.
+
+**Trap.** A firmware that has restarted knows nothing of what was said before. So `forget` ends each `Send` that began before
+that, also one whose message has not gone out. One that began before there was any emulator goes on. The message that is on its
+way may still reach the new firmware, so the emulator's word on it decides, and not the restart.
+
+**Trap.** `ErrReset` promises that the firmware does not have the message, so that the caller can send it again. Where that is not
+known, the error is `ErrUnsure`: the emulator took the message and the firmware restarted, both while nobody was connected, or
+the two ends lost their counts. An emulator that ends the connection between its hello and its state may refuse the counts, or it
+is chance. So this end takes a new identity, which loses the counts, only after the second time in a row.
+
 ## Parts on a bus: qemu/devices/i2c
 
 **Guarantee.** A part never makes QEMU wait for anything but the part's own memory.
@@ -168,6 +181,21 @@ the part holds from another goroutine.
 
 **Trap.** The packet error code of PMBus covers the address of the part too. A part that is served at another address than it was
 made with answers with codes that are wrong, and drivers then drop its readings.
+
+## Parts on an SPI bus: qemu/devices/spi
+
+**Guarantee.** A part never makes QEMU wait, as on an I2C bus. What it sends with a byte never depends on that byte.
+
+**How.** `Exchange` takes what it returns from the phase that the bytes before have led to, and only then looks at the new one.
+
+**Trap.** A read that goes from register to register shows them all as they were when it began, so that a number in two registers
+is never half old. If the address stays, each byte is the register's current value instead. Firmware that waits for a bit reads
+the same register within one transaction, and would wait for ever for a bit of the past.
+
+**Trap.** The program's function is called without the lock, as it may change the part. So the write is in the register first, and
+what the function changes stays.
+
+**Trap.** A connection that is lost within a transaction ends without a last request. So `Select` forgets what was there before.
 
 ## Firmware by PLDM: qemu/devices/pldm
 
@@ -202,6 +230,65 @@ a byte of a secret took up to 3 KiB of memory, and a secret can be a file of man
 
 **Trap.** Hundreds of secrets must not mean hundreds of tries at each byte of a text. The first bytes at a place choose which
 secrets are tried there: three, or six where an escape begins, since many secrets can begin with the same `&amp;`.
+
+## Other values in place of known ones: redact/replace
+
+**Guarantee.** One value becomes one other everywhere, in the notation and the escapes that it stood in, and what was written is
+never taken for a value again.
+
+**How.** A text is read as it is, and again with each layer of its escapes undone. Every reading keeps where in the one before
+each of its bytes comes from, so a match in the last is a place in the text. A number is looked up by its digits, wherever as
+many stand together as a number has.
+
+**Trap.** Writing all spellings of a number into the set of texts is simpler. A MAC address has some ten, and as many for each
+of the GUIDs that may be made from it, and 100,000 of them then take gigabytes. `TestManyNumbers` holds that.
+
+**Trap.** Lines of base64 are one run only where an encoder made them so. Two tokens on two lines as long, or a word below a
+token, read as one run too, and what comes of them is wrong. So only the widths that encoders use count.
+
+**Trap.** A `+` is a blank in the query of a URL, and itself elsewhere. A text may have many URLs, so a query ends with the word
+that it is in. Else one question mark in a log would turn each `+` behind it into a blank, and hide the values that have one.
+
+**Trap.** Bytes in base64 may have a line that reads as text by itself. Replacing in that line alone shifts the rest.
+
+**Trap.** A password such as `admin` cannot be hidden wherever it stands: each line of the log about an administrator then says
+what the password is. `Ordinary` has the words for which this holds. The list has to be short: a word that is on it is left in
+texts.
+
+**Trap.** `hwid.Digits.FromMAC` does not count `ffff`, as a number may have it by chance. Here the MAC address is known, so a
+number that is it with `ffff` between is one that was made from it.
+
+**Trap.** To change the values again later, searching for the ones that stand there is simpler than `Refill`. A short one then is
+found also where it stood before anything was replaced, and two that became alike cannot be told apart.
+
+## The logins of URLs in a text: redact/texturl
+
+**Guarantee.** Of a login that is written as people write it, no letter or digit is left beside the parts that a caller hides. The
+package's comment has the logins that look like something common, for which this does not hold. `FuzzLogin` holds the rest.
+
+**How.** What stands before the host is read before all else. If it has a colon and no port, the login goes on to the last `@`, up
+to where the URL ends for certain: at a tag, at the next URL, or at a quote with a sign behind it that may follow a URL. Too much
+may be taken for the login, such as a host, and never too little. Where a host may as well stand there, the table at the top of
+`login.go` says which signs behind it make the text `Unclear`.
+
+**Trap.** Ending a URL at the first quote, backslash or slash is right for a URL and wrong for its login. `smb://RV\rv:x@h` and
+`smb://rv:a/b@h` lose no more than a name then, and the password stays without a word.
+
+**Trap.** `Unclear` starts where the login does, and not behind the part of it that seems plain. In `https://rv:P@ss/word@h/a` the
+host seems to be `ss`, and a caller that shows hosts would show a piece of the password.
+
+**Trap.** A text whose login is redacted has to be read as one with a login. A single redaction before the `@` leaves no doubt, so
+that `RedactHeader` changes nothing the second time. `<redacted:2>:<redacted:6>@` with an `@` in the path behind it is `Unclear`
+again, as the user and the password may have been parts of a longer login.
+
+**Trap.** A login that ends with its line may have been cut off or broken. The first word of the next line is hidden with it, also
+without an `@`: a finding of the first half alone would say that all is well once it is waived.
+
+**Trap.** Escapes are not undone before a text is read, as places are given in the text as it is. `sign` reads one sign at a
+place, in whatever way it is written, and `coded` finds by it only the logins that the reader does not see.
+
+**Trap.** A word can be a document of many KiB with thousands of URLs. A search from each of them to the word's end takes minutes.
+`ahead` keeps what was found last, and `TestWorkGrowsWithText` counts the bytes that are read.
 
 ## IPMI over LAN: net/rmcp
 

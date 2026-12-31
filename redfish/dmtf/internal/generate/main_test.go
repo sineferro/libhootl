@@ -57,7 +57,12 @@ var release = map[string]string{
 	"json-schema/OnlyTypes.v1_0_0.json": `{"definitions": {"Other": {"properties": {"Hidden": {"readonly": true}}}}}`,
 	"registries/Base.1.9.0.json":        `{"Messages": {"Old": {"Message": "Old.", "Resolution": "None.", "Severity": "OK"}}}`,
 	"registries/Base.1.10.0.json":       `{"Messages": {"New": {"Message": "New %1.", "Resolution": "None.", "Severity": "OK"}}}`,
-	"registries/Task.2.0.0.json":        `{"Messages": {"Task": {"Message": "Task.", "Resolution": "None.", "Severity": "OK"}}}`,
+	"registries/SensorEvent.1.9.7.json": `{"Messages": {"Old": {"Message": "Old.", "Resolution": "None.", "Severity": "OK"}}}`,
+	"registries/SensorEvent.1.10.2.json": `{"Messages": {"Hot": {"Message": "Hot %1.", "Resolution": "None.",
+		"Severity": "Critical"}}}`,
+	"registries/ResourceEvent.2.0.0.json": `{"Messages": {"Gone": {"Message": "Gone.", "Resolution": "None.",
+		"Severity": "Warning"}}}`,
+	"registries/Task.2.0.0.json": `{"Messages": {"Task": {"Message": "Task.", "Resolution": "None.", "Severity": "OK"}}}`,
 }
 
 func unpacked(t *testing.T, files ...map[string]string) string {
@@ -92,6 +97,7 @@ func TestGenerate(t *testing.T) {
 			"/Local~1~0Part/Size 1.10.0-\n/Name 1.0.1-1.0.1\n=/Name 1.0.0-1.0.0 1.10.0-\n/Peer 1.10.0-\n" +
 			"=/Status 1.0.0-1.0.1\n/Status/Health 1.0.0-1.0.1\n=/Status/Note 1.0.0-1.0.1\n",
 		"messages.txt": "New\tOK\tNew %1.\tNone.\n",
+		"events.txt":   "ResourceEvent.2.0.Gone\tWarning\tGone.\tNone.\nSensorEvent.1.10.Hot\tCritical\tHot %1.\tNone.\n",
 	} {
 		data, err := os.ReadFile(filepath.Join(out, file))
 		if err != nil {

@@ -17,7 +17,8 @@ It is v0: a minor version, such as v0.2.0 after v0.1.0, may break the programs t
 supported.
 
 It needs Go 1.27 and a unix system. CI runs the tests on Linux. For macOS, FreeBSD, NetBSD and OpenBSD, CI only builds
-the packages and their tests, and does not run them.
+the packages and their tests, and does not run them. The packages that read files and descriptions of hardware also build for a
+browser (`js/wasm`): the list is `BROWSER` in the [Makefile](Makefile).
 
 ## Documentation
 
@@ -65,6 +66,12 @@ that there are guides, and pages about the whole.
 |---|---|
 | `encoding/jsonwalk` | Reads a JSON document whose shape you know, one value at a time. The caller sets a limit for each value |
 | `encoding/jsondoc` | Finds, checks and compares values in any JSON document by JSON pointer, and keeps its exact bytes. Also says which fault a broken document has |
+
+## Names
+
+| Package | What it is for |
+|---|---|
+| `encoding/numbered` | Reads the names that a person writes shortly with a range of numbers, such as `gpu{1..8}` or `row-{1,3..5}`, up to a number of them |
 
 ## Files
 
@@ -123,12 +130,25 @@ The sessions over a network are in `net/rmcp`, and the way between a server and 
 |---|---|
 | `redact/credential` | Replaces known secrets in texts and streams, also where JSON, HTML, a URL, base64 or hex changed how they are written. Knows which headers and names hold credentials |
 | `redact/credential/credentialtest` | Makes the keys of `credential` cheap in tests, and counts its work |
+| `redact/replace` | Puts other values in place of known ones in a text, in whatever notation, escapes or base64 they stand, and hides secrets. Tells where each stood and in what form, and writes others there later |
+| `redact/textform` | Finds what shows by its form alone what it is: numbers of hardware, IP and e-mail addresses, runs of hex and base64, hashes of passwords, JSON web tokens |
+| `redact/textpair` | Finds a value by the name beside it, as `password=x` in a log or an option of a command, also where the text is cut off or escaped |
+| `redact/texturl` | Finds the parts of every URL in a text: hosts, logins, segments of paths and values of queries. Tells of a login also where a sign in the password seems to end the URL |
+| `redact/textset` | Finds many known texts in a text at once, whole words or any, by one pass |
 
 ## The numbers of a card
 
 | Package | What it is for |
 |---|---|
-| `hwid` | MAC addresses, GUIDs and UUIDs in every way that tools write them: reads the digits of one, by which two are compared, finds one in a text, writes it in the notation of another, says which GUIDs belong to a MAC address |
+| `hwid` | MAC addresses, GUIDs and UUIDs in every way that tools write them: reads the digits of one, by which two are compared, finds one in a text or all of them, writes it in the notation of another, says which GUIDs belong to a MAC address |
+
+## Images of firmware
+
+| Package | What it is for |
+|---|---|
+| `encoding/cpio` | cpio archives in the form newc, which a Linux kernel unpacks as its first root file system: reads and writes them without losing a field |
+| `firmware/fdt` | Flattened device trees: finds them in an image, reads them, and changes them where they are, without another size |
+| `firmware/ubootenv` | The variables that U-Boot keeps in flash: reads and writes them with their checksum, also where they are kept twice |
 
 ## PCI Express
 
@@ -149,12 +169,13 @@ The sessions over a network are in `net/rmcp`, and the way between a server and 
 
 | Package | What it is for |
 |---|---|
-| `qemu/devices/espi` | Plays a server's chipset for an emulated AST2600 management controller, over its eSPI bus: power, resets, temperature, clock and flash. Needs the QEMU of [qemu-build](https://github.com/sineferro/qemu-build) |
+| `qemu/devices/espi` | Plays a server's chipset for an emulated AST2600 management controller, over its eSPI bus: power, resets, temperature, clock, flash and messages either way. Needs the QEMU of [qemu-build](https://github.com/sineferro/qemu-build) |
 | `qemu/devices/espi/espitest` | An emulated controller in memory, to test programs that use `espi` without a QEMU |
 | `qemu/devices/i2c` | Plays sensors, EEPROMs, clocks and power parts on the I2C buses of an emulated controller. Can also read and write such a bus itself. Needs the same QEMU |
-| `qemu/devices/inband` | Either end of the IPMI between a server and its controller. Sends messages to an emulated controller over KCS or SSIF, or answers what an emulated server asks |
+| `qemu/devices/inband` | Either end of the IPMI between a server and its controller. Sends messages to an emulated controller over KCS, BT or SSIF, or answers what an emulated server asks |
 | `qemu/devices/inband/inbandtest` | A server in memory that asks, to test programs that answer IPMI without a QEMU |
 | `qemu/devices/pldm` | Plays a device whose firmware an emulated controller can update, by PLDM over MCTP on an I2C bus. Needs the same QEMU |
+| `qemu/devices/spi` | Plays a part with registers, such as a CPLD, on an SPI bus of an emulated controller, from a description of its registers and commands. Needs a later build of the same QEMU |
 
 ## Tests
 
@@ -178,6 +199,12 @@ These are no packages. A project runs them from the version of this module that 
 |---|---|
 | `cmd/release` | The tool `go tool release`: checks a program before it is released, and prints the licences of all that is in it |
 | `scripts/version.sh` | Prints the version of a project's source, from git or in an archive that git made, to stamp into a program |
+
+## Programs for images of firmware
+
+[tools/](tools/README.md) has small programs that look into an image of firmware and change it, such as the variables of U-Boot.
+They are a module of their own, `github.com/sineferro/libhootl/tools`, so who uses the library gets none of what they are built
+with.
 
 ## For a workflow of GitHub
 

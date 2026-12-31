@@ -15,7 +15,6 @@ import (
 	"io/fs"
 	"math"
 	"os"
-	"syscall"
 )
 
 var (
@@ -60,7 +59,7 @@ func open(path string, stat func(string) (fs.FileInfo, error),
 	if !is.Mode().IsRegular() {
 		return nil, notRegular(path)
 	}
-	f, err := openFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) // the path may lead to something else by now
+	f, err := openFile(path, os.O_RDONLY|atOnce, 0) // the path may lead to something else by now
 	if err != nil {
 		return nil, err
 	}

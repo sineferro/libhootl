@@ -287,3 +287,29 @@ func TestChipsetComesBack(t *testing.T) {
 		<-served
 	}
 }
+
+// The registers hold one message. The next waits until the firmware has given that up.
+func TestMessagesToTheFirmware(t *testing.T) {
+	given := make(chan []byte, 1)
+	f := onESPI(t, espi.Config{Answer: func(message []byte) ([]byte, bool) { given <- message; return nil, true }})
+	first, second := []byte{0x0e, 0x30, 2, 0x03, 1}, bytes.Repeat([]byte{0x55}, 265)
+	if err := f.host.Send(within(t), first); err != nil {
+		t.Fatal(err)
+	}
+	sent := make(chan error, 1)
+	go func() { sent <- f.host.Send(within(t), second) }()
+	for _, want := range [][]byte{first, second} {
+		f.await(oobCame)
+		if cycle, tag, got := f.take(espiOOBTook, espiOOBData); cycle != 0x21 || tag != 0 || !bytes.Equal(got, want) {
+			t.Errorf("the firmware gets %#x %d % x, want % x", cycle, tag, got, want)
+		}
+	}
+	if err := <-sent; err != nil {
+		t.Error(err)
+	}
+	answer := []byte{0x02, 0x30, 2, 0x0f, 1}
+	f.send(espiOOBOut, espiOOBSend, 0x21, 0, uint32(len(answer)), answer)
+	if got := <-given; !bytes.Equal(got, answer) {
+		t.Errorf("the program is given % x, want % x", got, answer)
+	}
+}

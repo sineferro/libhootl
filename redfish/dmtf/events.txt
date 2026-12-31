@@ -1,0 +1,52 @@
+# From the newest message registries ResourceEvent and SensorEvent of DMTF's Redfish release 2026.2. See LICENSE-DMTF.md.
+# With tabs between them: the MessageId, the message's severity, its text and its resolution.
+# sha256 of the lines below: daf07218452ead8950a849a95b8885d58b4d267130bc2defa65af902ed010659
+ResourceEvent.1.5.AggregationSourceDiscovered	OK	An aggregation source of connection method '%1' located at '%2' was discovered.	The aggregation source is available to the service and can be identified using the identified connection method.
+ResourceEvent.1.5.LicenseAdded	OK	A license for '%1' was added.  The following message was returned: '%2'.	See vendor specific instructions for specific actions.
+ResourceEvent.1.5.LicenseChanged	Warning	A license for '%1' has changed.  The following message was returned: '%2'.	See vendor specific instructions for specific actions.
+ResourceEvent.1.5.LicenseExpired	Warning	A license for '%1' has expired.  The following message was returned: '%2'.	See vendor specific instructions for specific actions.
+ResourceEvent.1.5.PropertyValueModifiedByClient	OK	The property '%1' was assigned the value '%2' due to modification by a client.	No resolution is required.
+ResourceEvent.1.5.ResourceAvailable	OK	Resource '%1' is available.	None
+ResourceEvent.1.5.ResourceChanged	OK	One or more resource properties have changed.	None.
+ResourceEvent.1.5.ResourceCreated	OK	The resource was created successfully.	None.
+ResourceEvent.1.5.ResourceErrorThresholdCleared	OK	The resource property '%1' has cleared the error threshold of value %2.	None.
+ResourceEvent.1.5.ResourceErrorThresholdExceeded	Critical	The resource property '%1' has exceeded error threshold of value %2.	None.
+ResourceEvent.1.5.ResourceErrorsCorrected	OK	The resource property '%1' has corrected errors of type '%2'.	None.
+ResourceEvent.1.5.ResourceErrorsDetected	Warning	The resource property '%1' has detected errors of type '%2'.	Resolution is dependent upon error type.
+ResourceEvent.1.5.ResourcePaused	OK	The resource '%1' was paused.	None.
+ResourceEvent.1.5.ResourcePoweredOff	OK	The resource '%1' has powered off.	None.
+ResourceEvent.1.5.ResourcePoweredOn	OK	The resource '%1' has powered on.	None.
+ResourceEvent.1.5.ResourcePoweringOff	OK	The resource '%1' is powering off.	None.
+ResourceEvent.1.5.ResourcePoweringOn	OK	The resource '%1' is powering on.	None.
+ResourceEvent.1.5.ResourceRemoved	OK	The resource was removed successfully.	None.
+ResourceEvent.1.5.ResourceSelfTestCompleted	OK	A self-test has completed.	None.
+ResourceEvent.1.5.ResourceSelfTestFailed	Critical	A self-test has failed.  The following message was returned: '%1'.	See vendor specific instructions for specific actions.
+ResourceEvent.1.5.ResourceStateChanged	OK	The state of resource '%1' has changed to %2.	None.
+ResourceEvent.1.5.ResourceStatusChangedCritical	Critical	The health of resource '%1' has changed to %2.	None.
+ResourceEvent.1.5.ResourceStatusChangedOK	OK	The health of resource '%1' has changed to %2.	None.
+ResourceEvent.1.5.ResourceStatusChangedWarning	Warning	The health of resource '%1' has changed to %2.	None.
+ResourceEvent.1.5.ResourceUnavailable	Warning	Resource '%1' is unavailable due to errors.	Check additional diagnostic data if available
+ResourceEvent.1.5.ResourceVersionIncompatible	Warning	An incompatible version of software '%1' was detected.	Compare the version of the resource with the compatible version of the software.
+ResourceEvent.1.5.ResourceWarningThresholdCleared	OK	The resource property '%1' has cleared the warning threshold of value %2.	None.
+ResourceEvent.1.5.ResourceWarningThresholdExceeded	Warning	The resource property '%1' has exceeded its warning threshold of value %2.	None.
+ResourceEvent.1.5.TestMessage	OK	Test message.	None.
+ResourceEvent.1.5.URIForResourceChanged	OK	The URI for the resource has changed.	None.
+SensorEvent.1.2.InvalidSensorReading	Warning	Invalid reading received from sensor '%1'.	Check the sensor hardware or connection.
+SensorEvent.1.2.ReadingAboveLowerCriticalThreshold	Warning	Sensor '%1' reading of %2 (%3) is now above the %4 lower critical threshold but remains outside of normal range.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingAboveLowerFatalThreshold	Critical	Sensor '%1' reading of %2 (%3) is now above the %4 lower fatal threshold but remains outside of normal range.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingAboveUpperCautionThreshold	Warning	Sensor '%1' reading of %2 (%3) is above the %4 upper caution threshold.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingAboveUpperCriticalThreshold	Critical	Sensor '%1' reading of %2 (%3) is above the %4 upper critical threshold.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingAboveUpperFatalThreshold	Critical	Sensor '%1' reading of %2 (%3) is above the %4 upper fatal threshold.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingBelowLowerCautionThreshold	Warning	Sensor '%1' reading of %2 (%3) is below the %4 lower caution threshold.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingBelowLowerCriticalThreshold	Critical	Sensor '%1' reading of %2 (%3) is below the %4 lower critical threshold.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingBelowLowerFatalThreshold	Critical	Sensor '%1' reading of %2 (%3) is below the %4 lower fatal threshold.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingBelowUpperCriticalThreshold	Warning	Sensor '%1' reading of %2 (%3) is now below the %4 upper critical threshold but remains outside of normal range.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingBelowUpperFatalThreshold	Critical	Sensor '%1' reading of %2 (%3) is now below the %4 upper fatal threshold but remains outside of normal range.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingCritical	Critical	Sensor '%1' reading of %2 (%3) exceeds the critical level.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingNoLongerCritical	Warning	Sensor '%1' reading of %2 (%3) no longer exceeds the critical level.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.ReadingWarning	Warning	Sensor '%1' reading of %2 (%3) exceeds the warning level.	Check the condition of the resources listed in RelatedItem.
+SensorEvent.1.2.SensorConnected	OK	Sensor '%1' was connected.	None.
+SensorEvent.1.2.SensorDisconnected	Warning	Sensor '%1' was disconnected.	Check the sensor connection or re-connect the sensor.
+SensorEvent.1.2.SensorFailure	Warning	Sensor '%1' failed.	Check the sensor hardware or connection.
+SensorEvent.1.2.SensorReadingNormalRange	OK	Sensor '%1' reading of %2 (%3) is within normal operating range.	None.
+SensorEvent.1.2.SensorRestored	OK	Sensor '%1' was restored.	None.

@@ -7,10 +7,11 @@
 // notation. The hex digits that they have in common, in lower case, are the number's digits, here of the type Digits. A text
 // as somebody wrote it is a string. Compare digits, never texts.
 //
-// A placeholder is what firmware shows where nobody set a number: digits that are all the same, as 00:00:00:00:00:00.
+// A placeholder is what firmware shows where nobody set a number: digits that are all 0 or all f, as 00:00:00:00:00:00.
 //
 //   - Read gives the digits of a text that is a number, and none for a placeholder. ReadAny gives those of a placeholder too.
 //   - ReadIn gives the digits of the one number in a longer text, and In says where it stands.
+//   - All gives every number in a text, with its place.
 //   - Digits.WriteAs writes a number in the notation of another, and Digits.Notations in every one.
 //
 // The first six digits of a MAC address are its maker's. The maker counts its cards, and their ports, by the last six, which
@@ -104,8 +105,11 @@ func ReadAny(text string) Digits {
 	return cmp.Or(readForms(bare, guidForms), readForms(text, macForms), readForms(text, uuidForms))
 }
 
-// Placeholder says whether d tells no hardware from other: its digits are all the same, or it has none.
-func (d Digits) Placeholder() bool { return d == "" || strings.Trim(string(d), string(d[:1])) == "" }
+// Placeholder says whether d tells no hardware from other: its digits are all 0 or all f, or it has none. Of any other digit a
+// maker may have made a number.
+func (d Digits) Placeholder() bool {
+	return strings.Trim(string(d), "0") == "" || strings.Trim(string(d), "f") == ""
+}
 
 // Notations are all notations of a MAC address or a UUID, each in upper case and then in lower. Any other number has none
 // here.

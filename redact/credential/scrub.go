@@ -72,17 +72,38 @@ func lineEnds(secret string) []string {
 	return []string{secret, lines, strings.ReplaceAll(lines, "\n", "\r\n")}
 }
 
+// Find returns the places of the secrets in text, in order and apart, and changes nothing there: they are what String writes a
+// redaction for.
+//
+// Only where s recognizes a secret in this very text that it knows by its digest, String may take more. It then reads its own
+// output once more, and a redaction there matches any part of a secret. Find gives the places where the secret stands whole.
+func (s *Scrub) Find(text string) []Span {
+	st := &stream{}
+	out := s.places([]byte(text), st)
+	if len(st.from) > 0 {
+		out = s.places([]byte(text), &stream{again: true})
+	}
+	return out
+}
+
+// places are the spans of the secrets in b, which is a whole text, but for one recalled in it before the place where it was met.
+func (s *Scrub) places(b []byte, st *stream) []Span {
+	if len(s.forms.texts) == 0 && len(s.recalled) == 0 {
+		return nil
+	}
+	s.recall(b, st)
+	return s.forms.find(nil, b, len(b), st.starts(), &st.walk, false)
+}
+
 // String returns v with all secrets replaced. It makes the second pass by itself if v needs one.
 func (s *Scrub) String(v string) string {
-	if len(s.forms.texts) == 0 && len(s.recalled) == 0 {
-		return v
-	}
 	st := &stream{}
-	out, _, _ := s.cut(nil, []byte(v), 0, true, st)
+	out := redactSpans(v, s.places([]byte(v), st))
 	if len(st.from) > 0 {
-		out, _ = io.ReadAll(s.again(bytes.NewReader(out), Whole))
+		whole, _ := io.ReadAll(s.again(strings.NewReader(out), Whole))
+		out = string(whole)
 	}
-	return string(out)
+	return out
 }
 
 // ErrAgain ends a FirstPass in place of io.EOF if what it gave may still hold a secret. This happens only after Recall: the pass
@@ -136,32 +157,25 @@ func (s *Scrub) cutFold(dst, b []byte, covered int, final bool, st *stream, fold
 	if !final && longest > 0 {
 		limit = max(0, len(b)-longest+1)
 	}
-	var from map[int]int
-	if len(st.from) > 0 {
-		from = make(map[int]int, len(st.from))
-		for k, at := range st.from {
-			from[k] = int(max(at-st.base, 0))
-		}
-	}
 	us := st.unions[:0]
 	if covered > 0 {
-		us = append(us, span{0, covered})
+		us = append(us, Span{0, covered})
 	}
-	us = s.forms.find(us, b, limit, from, &st.walk, false)
+	us = s.forms.find(us, b, limit, st.starts(), &st.walk, false)
 	if fold >= 0 {
-		us = join(us, span{fold, len(b)})
+		us = join(us, Span{fold, len(b)})
 	}
 	st.unions = us
 	taken := covered
 	for i, u := range us {
-		if u.start > taken {
-			dst = append(dst, b[taken:u.start]...)
+		if u.Start > taken {
+			dst = append(dst, b[taken:u.Start]...)
 		}
-		open := !final && u.end > limit // it may grow, or what follows may join it
-		if open && u.end-u.start <= maxSpan {
-			return dst, u.start, max(0, taken-u.start), res
+		open := !final && u.End > limit // it may grow, or what follows may join it
+		if open && u.End-u.Start <= maxSpan {
+			return dst, u.Start, max(0, taken-u.Start), res
 		}
-		n := u.end - max(u.start, taken) // the bytes of u that are not redacted yet
+		n := u.End - max(u.Start, taken) // the bytes of u that are not redacted yet
 		lead, tail := folded && covered > 0 && i == 0, fold >= 0 && i == len(us)-1
 		switch {
 		case lead:
@@ -171,9 +185,9 @@ func (s *Scrub) cutFold(dst, b []byte, covered int, final bool, st *stream, fold
 		case n > 0:
 			dst = append(dst, Redaction(n)...)
 		}
-		if taken = max(taken, u.end); open {
+		if taken = max(taken, u.End); open {
 			// Too long to hold: it is redacted as far as it runs, and what may yet join it is read on from limit.
-			return dst, limit, u.end - limit, res
+			return dst, limit, u.End - limit, res
 		}
 	}
 	upto := max(taken, limit)
@@ -207,7 +221,19 @@ type stream struct {
 	slashes int           // the backslashes running up to base, which escape a quote there when odd
 	from    map[int]int64 // where in the body a text was recalled, by its index in forms
 	walk    walk
-	unions  []span
+	unions  []Span
+}
+
+// starts are the places in the bytes cut is given from which on each recalled text is replaced, by its index in forms.
+func (st *stream) starts() map[int]int {
+	if len(st.from) == 0 {
+		return nil
+	}
+	out := make(map[int]int, len(st.from))
+	for k, at := range st.from {
+		out[k] = int(max(at-st.base, 0))
+	}
+	return out
 }
 
 // passed moves st past the first took bytes of b.

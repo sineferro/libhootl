@@ -265,13 +265,61 @@ func TestParts(t *testing.T) {
 			}
 		})
 		t.Run("a size of no 24C part", func(t *testing.T) {
-			for _, size := range []int{0, 64, 300, 512, 2048, 128 << 10} {
+			for _, size := range []int{0, 64, 300, 128 << 10} {
 				if _, ok := NewEEPROM(size); ok {
 					t.Errorf("a part of %d bytes", size)
 				}
 			}
 		})
 	})
+}
+
+// A part of 512 to 2048 bytes is one memory with one pointer behind several addresses.
+func TestEEPROMOfSeveralAddresses(t *testing.T) {
+	for size, addresses := range map[int]int{128: 1, 256: 1, 512: 2, 1024: 4, 2048: 8, 4096: 1} {
+		e, ok := NewEEPROM(size)
+		if !ok || len(e.Addresses()) != addresses {
+			t.Errorf("a part of %d bytes is at %d addresses, want %d", size, len(e.Addresses()), addresses)
+		}
+		if addresses == 1 {
+			continue
+		}
+		if got, _ := drive(t, e, "W w0f waa wbb p W w00 R r p"); got != "00000000"+"000000"+"bb" {
+			t.Errorf("a part of %d bytes has no pages of 16: %s", size, got)
+		}
+	}
+	e, _ := NewEEPROM(1024)
+	image := make([]byte, 1024)
+	for i := range image {
+		image[i] = byte(i>>8<<4 | i&0xf)
+	}
+	e.Set(image)
+	at := e.Addresses()
+	for i, c := range []struct {
+		device       Device
+		script, want string
+	}{
+		{at[0], "W w01 R r p", "000000" + "01"},
+		{at[2], "W w01 R r p", "000000" + "21"},
+		{at[1], "W wfe R r r r p", "000000" + "1e1f" + "20"}, // on into the next address
+		{at[0], "R r p", "00" + "21"},                        // the pointer is the part's
+		{at[3], "W wff R r r p", "000000" + "3f" + "00"},     // round to the start of the part
+		{at[3], "W w0e waa wbb wcc p", "0000000000"},
+		{at[3], "W w0e R r r r p", "000000" + "aabb" + "30"}, // a write goes round in its page of 16
+		{at[3], "W w00 R r r p", "000000" + "cc31"},
+		{at[2], "W w0e R r r p", "000000" + "2e2f"},
+		{e, "W w0e R r r p", "000000" + "0e0f"}, // the part itself is its first address
+	} {
+		if got, _ := drive(t, c.device, c.script); got != c.want {
+			t.Errorf("step %d, %q: answered %s, want %s", i, c.script, got, c.want)
+		}
+	}
+	e.SetSilent(true)
+	for i, d := range at {
+		if got, _ := drive(t, d, "W p R p"); got != "0101" {
+			t.Errorf("address %d of a silent part answers %s", i, got)
+		}
+	}
 }
 
 // Every part answers from the start, and SetSilent stops and starts it without changing what it holds.

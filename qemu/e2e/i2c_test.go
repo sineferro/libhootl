@@ -132,7 +132,10 @@ func TestPartsOnABus(t *testing.T) {
 		t.Fatal("there is no such power part")
 	}
 	efuse.Set(i2c.PMBusState{On: true})
-	b, conns := parted(t, map[byte]i2c.Device{0x48: sensor, 0x50: eeprom, 0x60: registers, 0x6f: watch, power: efuse})
+	large, _ := i2c.NewEEPROM(512)
+	halves := large.Addresses()
+	b, conns := parted(t, map[byte]i2c.Device{0x48: sensor, 0x50: eeprom, 0x52: halves[0], 0x53: halves[1], 0x60: registers,
+		0x6f: watch, power: efuse})
 
 	for _, c := range []struct {
 		name    string
@@ -148,6 +151,8 @@ func TestPartsOnABus(t *testing.T) {
 		{"an EEPROM", 0x50, []byte{0}, 6, []byte("board\xff")},
 		{"a page that is written", 0x50, []byte{0x0e, 1, 2, 3}, 0, nil},
 		{"and read, from where the write went round", 0x50, []byte{0x08}, 8, []byte{3, 0xff, 0xff, 0xff, 0xff, 0xff, 1, 2}},
+		{"the upper half of an EEPROM of two addresses", 0x53, []byte{0, 7}, 0, nil},
+		{"and read, from the lower half on", 0x52, []byte{0xff}, 2, []byte{0xff, 7}},
 		{"a register file", 0x60, []byte{0x10}, 3, []byte{0xab, 0xcd, 0}},
 		{"a clock", 0x6f, []byte{0}, 10, []byte{0x58, 0, 0x59, 0, 0x23, 0, 2, 0x29, 0x12, 0x26}},
 		{"a clock that is set", 0x6f, []byte{7, 0x31, 0x12, 0x27}, 0, nil},

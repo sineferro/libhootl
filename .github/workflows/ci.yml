@@ -29,6 +29,7 @@ jobs:
           # A key is saved once, by the first job to end that has it, so each job has its own.
           cache-dependency-path: |
             go.sum
+            tools/go.sum
             .golangci.yml
       - if: ${{ !cancelled() }}
         run: make lint
@@ -45,6 +46,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
       # Ubuntu gives users no rights in a namespace of their own. A test of process/group needs them, and is skipped without.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # Uncached, as the setup restores Go's test results too.
@@ -66,6 +70,7 @@ jobs:
           # A key is saved once, by the first job to end that has it, so each job has its own.
           cache-dependency-path: |
             go.sum
+            tools/go.sum
             go.mod
       # Ubuntu gives users no rights in a namespace of their own. A test of process/group needs them, and is skipped without.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -77,9 +82,9 @@ jobs:
     timeout-minutes: 40
     env:
       # A build that has the devices the tests are of, some of which no release of QEMU has yet. All three change together.
-      QEMU_RELEASE: https://github.com/sineferro/qemu-build/releases/download/11.2.0-sineferro-5
-      QEMU_ARCHIVE: qemu-build-11.2.0-a525ab0a6254-linux-x86_64.tar.xz
-      QEMU_SHA256: b7f8ee1be27d0082170a98fd6c3f14cec7a6bd15e43403c3eb2af169bbc668dd
+      QEMU_RELEASE: https://github.com/sineferro/qemu-build/releases/download/11.2.0-sineferro-6
+      QEMU_ARCHIVE: qemu-build-11.2.0-7af4558cf1dc-linux-x86_64.tar.xz
+      QEMU_SHA256: b8722e74fc97c46e6e726ce08833eecc9549cfff0a37f915c6a6c588210d713b
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -113,6 +118,8 @@ jobs:
           ipmitool -V
       - if: ${{ !cancelled() }}
         run: make e2e LIBHOOTL_QEMU="$RUNNER_TEMP/qemu/bin"
+      - if: ${{ !cancelled() }}
+        run: make archives
       - if: ${{ !cancelled() }}
         run: make test-action
       # Before the action, as GitHub ends the steps in the reverse order.

@@ -90,6 +90,27 @@ func TestWhatIsOnTheDisk(t *testing.T) {
 	}
 }
 
+// The names of files that others renamed are written by themselves. Only a file system that cannot do that is no failure.
+func TestSyncDir(t *testing.T) {
+	for _, c := range []struct{ gives, want error }{{nil, nil}, {syscall.EINVAL, nil}, {syscall.ENOTSUP, nil},
+		{syscall.EIO, syscall.EIO}} {
+		dir := t.TempDir()
+		calls := watch(t, dir, nil, c.gives)
+		if err := os.Mkdir(filepath.Join(dir, "renamed"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := SyncDir(dir); !errors.Is(err, c.want) {
+			t.Errorf("where the disk gives %v it gives %v", c.gives, err)
+		}
+		if want := []string{`directory with ["renamed"]`}; !slices.Equal(*calls, want) {
+			t.Errorf("it writes to the disk %q, want %q", *calls, want)
+		}
+	}
+	if err := SyncDir(filepath.Join(t.TempDir(), "none")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("no directory gives %v", err)
+	}
+}
+
 func TestErrorsInARootHideItsPath(t *testing.T) {
 	dir := t.TempDir()
 	root, err := os.OpenRoot(dir)

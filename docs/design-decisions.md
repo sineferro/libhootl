@@ -20,6 +20,11 @@ at a time.
 switch say to each other. Each had its own reader, and a file of examples that had to be the same in both. The package knows
 neither side: a card builds its packets in place, a switch reads the management in them, and both count bytes by one rule.
 
+**The programs in `tools` are a module of their own.** They read file systems and compressed archives with large libraries. In one
+module with the packages, every user of the packages would have to take the versions of those too. The two are in one repository,
+so that a package and the program that needs it can change together. A program there imports nothing that is internal to the
+library, because the library that it is built with may be an older or a newer one.
+
 **The standard library first, then the usual library for the job.** That is Cobra for a command line, huma for an API that
 describes itself, and go.yaml.in for YAML. A dependency is code that nobody here has to mend. Own code needs a reason:
 
@@ -29,9 +34,14 @@ describes itself, and go.yaml.in for YAML. A dependency is code that nobody here
 | `clock` | A test and a simulation need timers that fire in order at their exact instants, and a scale that can change or be 0 |
 | `encoding/jsonwalk`, `encoding/jsondoc` | A decoder into a struct has no limit for each value, and loses the bytes as they were |
 | `files/yamlfile` | It uses the usual parser, and refuses what that parser accepts and a person did not mean |
+| `redact/texturl` | `net/url` reads one URL that is written right, and refuses one with a sign in its password that has to be escaped |
+| `firmware/fdt` | Other readers build a new tree when they write one. Within an image a tree has to keep its size and its order |
+| `encoding/cpio` | The usual one loses the numbers of devices, and others take an archive that was cut for a whole one |
 | `redact/credential` | Replacing a text finds a secret as it is, and not as JSON, HTML or base64 wrote it |
 
 **It is for unix alone.** Process groups, unix sockets, file locks and passed file descriptors are used directly.
+A few packages, `BROWSER` in the Makefile, also build for `js/wasm`, because simulators in a browser read the same files. What a
+browser does not have fails there, or has nothing to do, and the package's `_js.go` file says which.
 
 ## Input
 
@@ -123,12 +133,12 @@ privileges, and it can be written in Go.
 `qemu/devices` know some chips by their data sheets, and no machine. So the protocol is tested without a device, and the device
 without QEMU.
 
-**A part on a bus answers from what it holds.** QEMU stops the whole machine until a part on an I2C bus has answered. A part
-that computed something, or asked another program, would stop the guest's time with it.
+**A part on a bus answers from what it holds.** QEMU stops the whole machine until a part on an I2C or SPI bus has answered. A
+part that computed something, or asked another program, would stop the guest's time with it.
 
 **What QEMU lacks is in [qemu-build](https://github.com/sineferro/qemu-build)**, a build of QEMU with patches. The devices
-`espi-extern`, `i2c-extern` and `i2c-extern-controller` are in no release of QEMU. `pcie/vfiouser` and `qemu/qmp` need only what
-QEMU has.
+`espi-extern`, `i2c-extern` and `i2c-extern-controller` are in no release of QEMU, nor is `ssi-extern`. `pcie/vfiouser` and
+`qemu/qmp` need only what QEMU has.
 
 ## Tests
 
