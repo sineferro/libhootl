@@ -2,12 +2,14 @@
 
 <img src="docs/libhootl.svg" alt="" width="150" align="right">
 
-[![ci][ci badge]][ci] [![release][release badge]][releases]
+[![ci][ci badge]][ci] [![release][release badge]][releases] [![tools][tools badge]][tools releases]
 
 [ci badge]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/libhootl
 [releases]: https://github.com/sineferro/libhootl/releases
+[tools badge]: https://img.shields.io/github/v/release/sineferro/libhootl?filter=tools%2F*&label=Tools%20Release
+[tools releases]: https://github.com/sineferro/libhootl/releases?q=tools%2F&expanded=true
 
 Go packages for testing software that manages hardware, without the hardware. HOOTL is short for *hardware out of the loop*.
 
