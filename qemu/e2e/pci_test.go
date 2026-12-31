@@ -314,7 +314,7 @@ func TestFunctionIsUnplugged(t *testing.T) {
 		if got != "card" {
 			t.Errorf("%q was unplugged", got)
 		}
-	case <-m.exited:
+	case <-m.proc.Done():
 		t.Fatal("the machine ended")
 	}
 	<-c.detached

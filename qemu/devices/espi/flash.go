@@ -134,7 +134,7 @@ func (f *Flash) do(a access) ([]byte, error) {
 func (h *Host) requested(body []byte) error {
 	a, ok := parseAccess(body)
 	if !ok || h.cfg.Flash == nil {
-		return errWrong
+		return ErrFrame
 	}
 	k, err := h.link.take(flashChannel, body)
 	if err != nil {

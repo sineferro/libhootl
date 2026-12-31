@@ -11,6 +11,20 @@ func refuse(format string, args ...any) { panic("configspace: " + fmt.Sprintf(fo
 
 func powerOf2(n uint64) bool { return n != 0 && n&(n-1) == 0 }
 
+var widths = []int{0, 1, 2, 4, 8, 12, 16, 32}
+
+// allows reports whether the link can run so, where 0 stands for the best.
+func (d *Description) allows(speed, width int) bool {
+	return speed >= 0 && speed <= d.Speed && width <= d.Width && slices.Contains(widths, width)
+}
+
+// mustAllow panics if the link cannot run so.
+func (d *Description) mustAllow(speed, width int) {
+	if !d.allows(speed, width) {
+		refuse("the link cannot have speed %d and %d lanes: its best is speed %d and %d lanes", speed, width, d.Speed, d.Width)
+	}
+}
+
 // mustFit panics if the registers cannot show the function.
 func (d *Description) mustFit() {
 	if d.Class >= 1<<24 {
@@ -19,7 +33,7 @@ func (d *Description) mustFit() {
 	if d.Speed < 0 || d.Speed > 7 {
 		refuse("the link has speed %d: it is a generation from 1 to 7, or 0", d.Speed)
 	}
-	if !slices.Contains([]int{0, 1, 2, 4, 8, 12, 16, 32}, d.Width) {
+	if !slices.Contains(widths, d.Width) {
 		refuse("the link has %d lanes: it can have 1, 2, 4, 8, 12, 16 or 32, or 0", d.Width)
 	}
 	d.barsMustFit()

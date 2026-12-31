@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 // Package repocheck checks rules of a repository that no compiler knows: every link in its pages leads somewhere, every page can
-// be found, packages import only what they may, and every source file names its licence.
+// be found, packages import only what they may, every source file names its licence, and make check runs what GitHub does.
 //
 // Call it from a test at the root of the repository, and choose the checks that you want:
 //
@@ -10,6 +10,7 @@
 //		r.SPDX(t, "Apache-2.0")
 //		r.Links(t)
 //		r.Layers(t, layers)
+//		r.Workflows(t, workflows)
 //	}
 //
 // A failure names the file and the line. A check also fails if it finds nothing to check, or if you gave it an exception that

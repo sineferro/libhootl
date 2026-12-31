@@ -3,6 +3,7 @@
 package qmp
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -796,4 +797,15 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("Execute = %v after %v, want the stream broken after 10 s", err, time.Since(from))
 		}
 	})
+}
+
+// A line is given up once it is too long, though its end never comes: nobody holds all that a monitor writes.
+func TestALineWithoutAnEnd(t *testing.T) {
+	cl, p := open(t, clock.NewDriven(epoch), nil)
+	n, err := p.conn.Write(bytes.Repeat([]byte{' '}, 2*maxLine))
+	if err == nil || n > maxLine+8<<10 {
+		t.Errorf("the client read %d bytes of the line, %v", n, err)
+	}
+	cl.Close()
+	<-cl.Done()
 }

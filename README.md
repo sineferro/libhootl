@@ -1,5 +1,14 @@
 # libhootl
 
+<img src="docs/libhootl.svg" alt="" width="150" align="right">
+
+[![ci][ci badge]][ci] [![release][release badge]][releases]
+
+[ci badge]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml?query=branch%3Amain
+[release badge]: https://img.shields.io/github/v/release/sineferro/libhootl
+[releases]: https://github.com/sineferro/libhootl/releases
+
 Go packages for testing software that manages hardware, without the hardware. HOOTL is short for *hardware out of the loop*.
 
 The [sineferro](https://www.sineferro.dev) projects are built on them, and each stands by itself.
@@ -18,6 +27,8 @@ that there are guides, and pages about the whole.
 - [A program and its API](docs/guides/program.md) goes through a small program that is built on the library.
 - [Devices for a machine in QEMU](docs/guides/devices.md) says how to give a virtual machine a device of your own.
 - [Tests of code that waits](docs/guides/tests.md) says how a test does without sleeping.
+- [A release of a program](docs/guides/release.md) says how a project stamps, checks and describes what it releases.
+- [A program in a workflow of GitHub](docs/guides/run-release.md) says how a job runs the program of a release beside its steps.
 - [Architecture](docs/architecture.md) has the groups of packages, and which one to take where two look alike.
 - [Design decisions](docs/design-decisions.md) has what the packages hold to, and why.
 - [Implementation notes](docs/implementation-notes.md) has how the harder packages work, and what not to simplify.
@@ -35,8 +46,8 @@ that there are guides, and pages about the whole.
 
 | Package | What it is for |
 |---|---|
-| `cli/program` | The frame of a command line on Cobra: exit codes and help that lists them, the version, the refusal of options that are given but empty, signals, shell completion |
-| `cli/yamlfile` | Reads the YAML files that people write. Says what is wrong with a file and where, and refuses YAML that is easy to misread, such as 010 for 8 |
+| `cli/exitcode` | The exit codes that commands share, and the code of an error |
+| `cli/program` | The frame of a command line on Cobra: help that lists the exit codes, the version, the refusal of options that are given but empty, signals, shell completion |
 
 ## An API
 
@@ -48,6 +59,13 @@ that there are guides, and pages about the whole.
 | `api/eventlog` | Keeps the newest events of a program under numbers. A client goes on from the last number that it has read, can wait for the next event, and is told when it has missed some |
 | `api/validity` | Keeps the reasons why a run of a program is not valid. Each holds from the event that raised it until an operator who has read that event accepts it |
 
+## JSON
+
+| Package | What it is for |
+|---|---|
+| `encoding/jsonwalk` | Reads a JSON document whose shape you know, one value at a time. The caller sets a limit for each value |
+| `encoding/jsondoc` | Finds, checks and compares values in any JSON document by JSON pointer, and keeps its exact bytes. Also says which fault a broken document has |
+
 ## Files
 
 | Package | What it is for |
@@ -57,16 +75,15 @@ that there are guides, and pages about the whole.
 | `files/sealed` | Saves the state of a program in a file for a later run: written whole, readable only by its owner, with its kind, its version and a digest |
 | `files/sealed/sealedtest` | Makes a test fail if the form of a state saved in gob or JSON has changed but its version has not |
 | `files/dirlock` | Locks a directory, so that only one program at a time uses it. It never waits for the lock |
-| `files/jsonwalk` | Reads a JSON document whose shape you know, one value at a time. The caller sets a limit for each value |
-| `files/jsondoc` | Finds, checks and compares values in any JSON document by JSON pointer, and keeps its exact bytes. Also says which fault a broken document has |
 | `files/secret` | Reads files of tokens, keys and logins, and refuses a file that other users can read. Makes a token if there is none yet |
 | `files/reread` | Holds a value that may change while a program runs, such as a token in a file. If the new one is broken, the last good one stays |
+| `files/yamlfile` | Reads the YAML files that people write. Says what is wrong with a file and where, and refuses YAML that is easy to misread, such as 010 for 8 |
 
 ## Programs that a program runs
 
 | Package | What it is for |
 |---|---|
-| `process/group` | Runs a program together with everything it starts, and ends all of it together. It never kills a process that is not its own |
+| `process/group` | Runs a program together with everything it starts, and ends all of it together. A reaper does so if the calling program is killed. It never kills a process that is not its own |
 
 ## Connections
 
@@ -75,11 +92,22 @@ that there are guides, and pages about the whole.
 | `net/wire` | Reads and writes HTTP/1.1 with every header line exactly as it was sent: order, case and duplicates. For a proxy that records, or a server that imitates a device |
 | `net/rmcp` | IPMI over LAN, for a BMC or a remote console: reads and writes its datagrams, and encrypts and authenticates RMCP+ sessions |
 | `net/rmcp/rmcptest` | A remote console for testing a server of IPMI over LAN. It can break the protocol on purpose |
+| `net/iblink` | The packets and commands between a simulated InfiniBand port and its switch, each in a UDP datagram, in the format of the driver [pib](https://github.com/nminoru/pib) |
 | `net/httpserver` | Serves a small HTTP API until a context ends, and leaves nothing running. It limits connections and slow clients, and refuses plain text that other computers can reach |
 | `net/listen` | Opens a listener at the `IP:PORT` or `unix:/path` that a user gives. It refuses addresses that other computers can reach, unless they are allowed |
 | `net/tlscert` | Makes a self-signed certificate whose key exists only in memory. Reads the certificates in a file, and refuses broken or expired ones |
 | `net/tlsfiles` | Configures the TLS of a server from files that may be renewed while it runs |
 | `net/unixsocket` | Makes a unix socket, for connections or datagrams, that only its owner can open. It replaces one that a killed program left behind |
+
+## IPMI
+
+| Package | What it is for |
+|---|---|
+| `ipmi` | The numbers that the IPMI specification defines, with types: network functions, commands, privilege levels, LAN parameters, boot options. A request as bytes, and rows that match requests |
+| `ipmi/records` | Sensor data records and FRU inventories: writes and reads their bytes, and converts readings |
+| `ipmi/sel` | The records of the system event log |
+
+The sessions over a network are in `net/rmcp`, and the way between a server and its own controller in `qemu/devices/inband`.
 
 ## Redfish
 
@@ -96,10 +124,17 @@ that there are guides, and pages about the whole.
 | `redact/credential` | Replaces known secrets in texts and streams, also where JSON, HTML, a URL, base64 or hex changed how they are written. Knows which headers and names hold credentials |
 | `redact/credential/credentialtest` | Makes the keys of `credential` cheap in tests, and counts its work |
 
+## The numbers of a card
+
+| Package | What it is for |
+|---|---|
+| `hwid` | MAC addresses, GUIDs and UUIDs in every way that tools write them: reads the digits of one, by which two are compared, finds one in a text, writes it in the notation of another, says which GUIDs belong to a MAC address |
+
 ## PCI Express
 
 | Package | What it is for |
 |---|---|
+| `pcie/pci` | The PCI functions of a computer as its operating system lists them: reads what `lspci` and sysfs say, joins such listings into a tree, and compares two trees |
 | `pcie/configspace` | Emulates the configuration space of a PCI Express function: registers, capabilities, product data, errors, virtual functions |
 | `pcie/vfiouser` | Emulates a PCI device for a virtual machine in another process, over vfio-user. A device writes only its BARs, its resets and its work: the package handles the configuration space |
 
@@ -107,6 +142,7 @@ that there are guides, and pages about the whole.
 
 | Package | What it is for |
 |---|---|
+| `qemu/child` | Runs a QEMU as a child, with its monitor and its console on inherited streams, and ends all that it started. It does not outlive the calling program, even if that is killed |
 | `qemu/qmp` | Controls a running QEMU through its monitor: runs commands and receives events |
 
 ## Devices for a machine in QEMU
@@ -116,12 +152,14 @@ that there are guides, and pages about the whole.
 | `qemu/devices/espi` | Plays a server's chipset for an emulated AST2600 management controller, over its eSPI bus: power, resets, temperature, clock and flash. Needs the QEMU of [qemu-build](https://github.com/sineferro/qemu-build) |
 | `qemu/devices/espi/espitest` | An emulated controller in memory, to test programs that use `espi` without a QEMU |
 | `qemu/devices/i2c` | Plays sensors, EEPROMs, clocks and power parts on the I2C buses of an emulated controller. Can also read and write such a bus itself. Needs the same QEMU |
-| `qemu/devices/ipmi` | Sends IPMI messages to an emulated controller, as the server that it manages does, over KCS or SSIF |
+| `qemu/devices/inband` | Either end of the IPMI between a server and its controller. Sends messages to an emulated controller over KCS or SSIF, or answers what an emulated server asks |
+| `qemu/devices/inband/inbandtest` | A server in memory that asks, to test programs that answer IPMI without a QEMU |
+| `qemu/devices/pldm` | Plays a device whose firmware an emulated controller can update, by PLDM over MCTP on an I2C bus. Needs the same QEMU |
 
 ## Tests
 
 These are for tests alone. `clock/clocktest`, `files/sealed/sealedtest`, `net/rmcp/rmcptest`, `qemu/devices/espi/espitest`,
-`redact/credential/credentialtest` and `redfish/redfishtest` are beside what they are for.
+`qemu/devices/inband/inbandtest`, `redact/credential/credentialtest` and `redfish/redfishtest` are beside what they are for.
 
 | Package | What it is for |
 |---|---|
@@ -130,7 +168,22 @@ These are for tests alone. `clock/clocktest`, `files/sealed/sealedtest`, `net/rm
 | `testing/isolate` | Gives a test its own address, directory for sockets and server, and checks that it leaves no file open |
 | `testing/update` | The flag `-update` for tests that can write the files they compare with. All packages of a test binary share it |
 | `testing/reference` | Makes a test fail if a page in `docs/reference` differs from what the code generates |
-| `testing/repocheck` | Checks rules of a repository: links and headings in its pages, which package may import which, licences of its sources |
+| `testing/repocheck` | Checks rules of a repository: links and headings in its pages, which package may import which, licences of its sources, that `make check` runs what its GitHub workflows run, that one job judges how all others ended |
+
+## For a release
+
+These are no packages. A project runs them from the version of this module that its `go.mod` names.
+
+| What | What it is for |
+|---|---|
+| `cmd/release` | The tool `go tool release`: checks a program before it is released, and prints the licences of all that is in it |
+| `scripts/version.sh` | Prints the version of a project's source, from git or in an archive that git made, to stamp into a program |
+
+## For a workflow of GitHub
+
+| What | What it is for |
+|---|---|
+| `actions/run-release` | An action: fetches the program of a release, checks it, and runs it for the steps after it until the job ends |
 
 ## Licence
 

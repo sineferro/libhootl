@@ -12,15 +12,16 @@ import (
 	"io"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/process/group"
+	"github.com/sineferro/libhootl/qemu/child"
 	"github.com/sineferro/libhootl/qemu/qmp"
 )
 
@@ -49,10 +50,8 @@ func program(t testing.TB, name string) string {
 // machine is a QEMU whose processor does not run, its monitor, and the qtest stream by which a test works its registers.
 type machine struct {
 	*qmp.Client
-	t      testing.TB
-	cmd    *exec.Cmd
-	said   bytes.Buffer
-	exited chan struct{} // closed once the process has ended
+	t    testing.TB
+	proc *child.Process
 
 	ask      sync.Mutex // one request of qtest at a time
 	requests net.Conn
@@ -64,68 +63,46 @@ type machine struct {
 	gone    bool
 }
 
-// pair is a stream between the test and a program that inherits its other end.
-func pair(t testing.TB) (net.Conn, *os.File) {
-	t.Helper()
-	syscall.ForkLock.RLock()
-	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
-	if err == nil {
-		syscall.CloseOnExec(fds[0])
-		syscall.CloseOnExec(fds[1])
-	}
-	syscall.ForkLock.RUnlock()
-	if err != nil {
-		t.Fatal(err)
-	}
-	near, far := os.NewFile(uintptr(fds[0]), "near"), os.NewFile(uintptr(fds[1]), "far")
-	defer near.Close()
-	conn, err := net.FileConn(near)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return conn, far
+// TestMain is a reaper where this binary is run again as one.
+func TestMain(m *testing.M) {
+	group.Reaper()
+	os.Exit(m.Run())
 }
 
 // start runs a QEMU with these arguments until the test ends.
 func start(t testing.TB, name string, o qmp.Options, args ...string) *machine {
 	t.Helper()
-	monitor, theirs := pair(t)
-	requests, others := pair(t)
-	m := &machine{t: t, exited: make(chan struct{}), requests: requests, answers: make(chan string),
-		raised: map[int]bool{}, changed: make(chan struct{})}
-	m.cmd = exec.Command(program(t, name), append([]string{"-accel", "qtest", "-display", "none", "-audio", "none",
-		"-nodefaults", "-no-user-config",
-		"-chardev", "socket,id=monitor,fd=3", "-object", "monitor-qmp,id=qmp,chardev=monitor",
-		"-chardev", "socket,id=qtest,fd=4", "-qtest", "chardev:qtest", "-qtest-log", "none"}, args...)...)
-	m.cmd.ExtraFiles = []*os.File{theirs, others}
-	m.cmd.Stdout, m.cmd.Stderr = &m.said, &m.said
-	if err := m.cmd.Start(); err != nil {
+	requests, others, err := child.Pair()
+	if err != nil {
 		t.Fatal(err)
 	}
-	theirs.Close()
-	others.Close()
+	m := &machine{t: t, requests: requests, answers: make(chan string), raised: map[int]bool{}, changed: make(chan struct{})}
+	var said bytes.Buffer
+	var mu sync.Mutex
+	stderr := child.Capped(&mu, &said, child.MaxStderr)
+	m.proc, err = child.Start(child.Command{Path: program(t, name), Args: append([]string{"-accel", "qtest", "-display", "none",
+		"-audio", "none", "-nodefaults", "-no-user-config",
+		"-chardev", "socket,id=monitor,fd=3", "-object", "monitor-qmp,id=qmp,chardev=monitor",
+		"-chardev", "socket,id=qtest,fd=5", "-qtest", "chardev:qtest", "-qtest-log", "none"}, args...),
+		Stdout: stderr, Stderr: stderr, Files: []*os.File{others}})
+	if err != nil {
+		requests.Close()
+		t.Fatal(err)
+	}
 	// One that hangs is killed long before the test binary runs out of its time, which would leave it behind.
-	kill := time.AfterFunc(failsafe, func() { _ = m.cmd.Process.Kill() })
-	go func() {
-		_ = m.cmd.Wait()
-		close(m.exited)
-	}()
+	kill := time.AfterFunc(failsafe, func() { m.proc.Finish(clock.Real(), nil) })
 	go m.listen()
 	t.Cleanup(func() {
-		_ = m.cmd.Process.Kill()
-		<-m.exited
+		m.proc.Finish(clock.Real(), m.Client)
 		if !kill.Stop() {
 			t.Error("QEMU hung and was killed")
 		}
 		requests.Close()
-		if m.Client != nil {
-			m.Close()
-		}
 		if t.Failed() {
-			t.Logf("QEMU said %q", m.said.String())
+			t.Logf("QEMU said %q", said.String())
 		}
 	})
-	client, err := qmp.New(t.Context(), monitor, o)
+	client, err := qmp.New(t.Context(), m.proc.Monitor, o)
 	if err != nil {
 		t.Fatalf("no monitor: %v", err)
 	}
@@ -224,8 +201,8 @@ func (m *machine) must(name string, args any) {
 
 // ends waits until the process has ended, and gives how.
 func (m *machine) ends() *os.ProcessState {
-	<-m.exited
-	return m.cmd.ProcessState
+	<-m.proc.Done()
+	return m.proc.State()
 }
 
 // dial connects to a socket that the machine listens at, and returns once it has taken the connection: it takes one that waits

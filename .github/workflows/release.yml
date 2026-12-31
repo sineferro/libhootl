@@ -1,7 +1,8 @@
 name: release
-# On a pushed tag vX.Y.Z, or vX.Y.Z-rc.N to rehearse one: the tagged commit must be on main and have passed every check there, so
-# no test runs again. This comes too late to stop anything: Go fetches a library by its tag, so the pushed tag is the release.
-# `make release-check` asks the same before the tag is pushed. This makes a draft of the notes, which is published by hand. A run that failed can be run again: it replaces the draft that it left.
+# On a pushed tag vX.Y.Z, or vX.Y.Z-rc.N to rehearse one: the tagged commit must be on main and have passed ci there, so no
+# test runs again. This comes too late to stop anything: Go fetches a library by its tag, so the pushed tag is the release.
+# `make release-check` asks the same before the tag is pushed. This makes a draft of the notes, which is
+# published by hand. A run that failed can be run again: it replaces the draft that it left.
 on:
   push:
     tags: ['v*']
@@ -11,23 +12,22 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  stamp:
+  draft:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
-      contents: read
+      contents: write # for the draft
       actions: read
-    outputs:
-      commit: ${{ steps.commit.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: the tag is a release's
         run: |
           n='(0|[1-9][0-9]*)'
-          [[ $GITHUB_REF_NAME =~ ^v$n\.$n\.$n(-rc\.$n)?$ ]] ||
-            { echo "$GITHUB_REF_NAME is not vX.Y.Z or vX.Y.Z-rc.N"; exit 1; }
+          [[ $GITHUB_REF_NAME =~ ^v[01]\.$n\.$n(-rc\.$n)?$ ]] ||
+            { echo "$GITHUB_REF_NAME is not vX.Y.Z or vX.Y.Z-rc.N, below v2"; exit 1; }
       - name: it is not published yet
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,26 +40,15 @@ jobs:
         run: |
           sha=$(git rev-parse HEAD)
           git merge-base --is-ancestor "$sha" origin/main || { echo "the tag is not on main"; exit 1; }
-          for wf in check unit race build e2e; do
-            n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "$wf.yml" --commit "$sha" --status success \
-              --json databaseId --jq length)
-            [ "$n" -gt 0 ] || { echo "no passing $wf run on $sha: once it has one, run this again"; exit 1; }
-          done
-      - id: commit
-        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-  draft:
-    needs: stamp
-    runs-on: ubuntu-26.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
+          n=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --commit "$sha" --status success \
+            --json databaseId --jq length)
+          [ "$n" -gt 0 ] || { echo "ci has not passed on $sha: once it has, run this again"; exit 1; }
       - name: draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          COMMIT: ${{ needs.stamp.outputs.commit }}
         run: |
+          COMMIT=$(git rev-parse HEAD)
           now=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
           [ "$now" = "$COMMIT" ] || { echo "$TAG is at $now by now, and $COMMIT was checked"; exit 1; }
           left=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \

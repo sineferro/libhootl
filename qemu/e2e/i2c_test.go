@@ -13,7 +13,7 @@ import (
 
 	"github.com/sineferro/libhootl/clock/clocktest"
 	"github.com/sineferro/libhootl/qemu/devices/i2c"
-	"github.com/sineferro/libhootl/qemu/devices/ipmi"
+	"github.com/sineferro/libhootl/qemu/devices/inband"
 )
 
 // bus is the registers of a bus of the AST2600 that the firmware works a byte at a time.
@@ -125,7 +125,7 @@ func TestPartsOnABus(t *testing.T) {
 	registers.Set(file)
 	set := make(chan time.Time, 1)
 	now := time.Date(2026, 12, 29, 23, 59, 58, 0, time.UTC)
-	watch, _ := i2c.NewClock("nct3018y", func() time.Time { return now }, func(at time.Time) { set <- at })
+	watch, _ := i2c.NewRTC("nct3018y", func() time.Time { return now }, func(at time.Time) { set <- at })
 	const power = 0x40
 	efuse, ok := i2c.NewPMBus("mp5990", 0, power)
 	if !ok {
@@ -304,14 +304,14 @@ func TestSSIF(t *testing.T) {
 	b, path := target(t)
 	f := &ssifFirmware{bus: b}
 	b.m.play(targetIRQ, f.handle)
-	h := &ipmi.SSIF{Address: targetAddress, Dial: func(ctx context.Context) (net.Conn, error) {
+	h := &inband.SSIF{Address: targetAddress, Dial: func(ctx context.Context) (net.Conn, error) {
 		return new(net.Dialer).DialContext(ctx, "unix", path)
 	}}
 	defer h.Close()
 	for _, n := range []int{0, 29, 30, 62, 200} {
 		message := append([]byte{0x18, 1}, bytes.Repeat([]byte{0x5a}, n)...)
-		if got, err := h.Exchange(within(t), ipmi.Message{Bytes: message}); err != nil || !bytes.Equal(got, respond(message)) {
-			t.Errorf("a message of %d bytes is answered by % x, %v", len(message), got, err)
+		if got, err := h.Exchange(within(t), raw(message)); err != nil || !responded(got, message) {
+			t.Errorf("a message of %d bytes is answered by %+v, %v", len(message), got, err)
 		}
 	}
 }
@@ -353,14 +353,14 @@ func TestSSIFLaterBlockRefused(t *testing.T) {
 		}
 	}}
 	b.m.play(targetIRQ, f.handle)
-	h := &ipmi.SSIF{Address: targetAddress, Clock: clk, Dial: func(context.Context) (net.Conn, error) { return watched, nil }}
+	h := &inband.SSIF{Address: targetAddress, Clock: clk, Dial: func(context.Context) (net.Conn, error) { return watched, nil }}
 	defer h.Close()
 	message := append([]byte{0x18, 1}, bytes.Repeat([]byte{0x5a}, 62)...)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		if got, err := h.Exchange(within(t), ipmi.Message{Bytes: message}); err != nil || !bytes.Equal(got, respond(message)) {
-			t.Errorf("the message is answered by % x, %v", got, err)
+		if got, err := h.Exchange(within(t), raw(message)); err != nil || !responded(got, message) {
+			t.Errorf("the message is answered by %+v, %v", got, err)
 		}
 	}()
 	clk.AwaitArms(t, 10*time.Millisecond, 1)
@@ -378,12 +378,12 @@ func TestSSIFRestart(t *testing.T) {
 	b, path := target(t)
 	f := &ssifFirmware{bus: b, took: func() { b.m.must("system_reset", nil) }}
 	b.m.play(targetIRQ, f.handle)
-	h := &ipmi.SSIF{Address: targetAddress, Monitor: b.m.Client, Dial: func(ctx context.Context) (net.Conn, error) {
+	h := &inband.SSIF{Address: targetAddress, Monitor: b.m.Client, Dial: func(ctx context.Context) (net.Conn, error) {
 		return new(net.Dialer).DialContext(ctx, "unix", path)
 	}}
 	defer h.Close()
-	_, err := h.Exchange(within(t), ipmi.Message{Bytes: []byte{0x18, 1}})
-	if !errors.Is(err, ipmi.ErrRestarted) || f.messages != 1 {
+	_, err := h.Exchange(within(t), raw([]byte{0x18, 1}))
+	if !errors.Is(err, inband.ErrRestarted) || f.messages != 1 {
 		t.Errorf("Exchange = %v after %d messages, want ErrRestarted after 1", err, f.messages)
 	}
 }

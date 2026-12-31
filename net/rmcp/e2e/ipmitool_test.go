@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/libhootl/net/rmcp"
+	"github.com/sineferro/libhootl/ipmi"
 )
 
 // failsafe ends what hangs. No test that passes waits for it.
@@ -130,8 +130,8 @@ func TestKeyOfTheController(t *testing.T) {
 }
 
 func TestPrivilegeLevels(t *testing.T) {
-	c := serve(t, &controller{suites: spoken, most: rmcp.PrivilegeOperator})
-	for name, level := range map[string]rmcp.Privilege{"USER": rmcp.PrivilegeUser, "OPERATOR": rmcp.PrivilegeOperator} {
+	c := serve(t, &controller{suites: spoken, most: ipmi.PrivilegeOperator})
+	for name, level := range map[string]ipmi.Privilege{"USER": ipmi.PrivilegeUser, "OPERATOR": ipmi.PrivilegeOperator} {
 		before := len(c.opened())
 		prints(t, c.tool(t, password, "-C", "17", "-L", name, "raw", "6", "1"))
 		if got := c.opened()[before:]; len(got) != 1 || got[0].hand.Role.Privilege() != level {

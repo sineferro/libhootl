@@ -5,7 +5,7 @@ package qmp
 import (
 	"bytes"
 
-	"github.com/sineferro/libhootl/files/jsonwalk"
+	"github.com/sineferro/libhootl/encoding/jsonwalk"
 )
 
 type kind int

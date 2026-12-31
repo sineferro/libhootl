@@ -101,7 +101,7 @@ func (a *API) distinct() {
 			}
 		}
 	}
-	for _, c := range a.Calls {
+	for _, c := range a.config.Calls {
 		name := nameOf(c.Path)
 		a.fixed[name] = true
 		for _, of := range a.acts {

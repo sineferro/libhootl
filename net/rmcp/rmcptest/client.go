@@ -3,6 +3,7 @@
 package rmcptest
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 )
 
@@ -89,12 +91,9 @@ type arrival struct {
 // New returns a console on conn. From then on conn belongs to the Client, and Client.Close closes it. Each Read and Write of
 // conn must carry one datagram, as on a connected UDP socket or a net.Pipe. A nil clk is the real clock.
 func New(conn net.Conn, clk clock.Clock, seed []byte) *Client {
-	if clk == nil {
-		clk = clock.Real()
-	}
 	// Without the buffer, a client and a server on a net.Pipe could each wait for the other to read.
-	c := &Client{Wait: 10 * time.Second, conn: conn, clock: clk, seed: slices.Clone(seed), came: make(chan arrival, 64),
-		ended: make(chan struct{}), sol: map[uint32]*SOL{}}
+	c := &Client{Wait: 10 * time.Second, conn: conn, clock: cmp.Or(clk, clock.Real()), seed: slices.Clone(seed),
+		came: make(chan arrival, 64), ended: make(chan struct{}), sol: map[uint32]*SOL{}}
 	c.closed, c.end = context.WithCancel(context.Background())
 	c.tags = c.draw()[0]
 	go c.read()
@@ -416,22 +415,13 @@ func (c *Client) LegacyCommand(ctx context.Context, netFn, command uint8, data .
 		})
 }
 
-// The commands that this package sends, all of the application network function.
-const (
-	netFnApp                   = 0x06
-	getChannelAuthCapabilities = 0x38
-	setSessionPrivilegeLevel   = 0x3b
-	closeSession               = 0x3c
-	getChannelCipherSuites     = 0x54
-
-	thisChannel = 0x0e // stands for the channel on which the request arrives
-)
+const thisChannel = 0x0e // stands for the channel on which the request arrives
 
 // Capabilities sends Get Channel Authentication Capabilities for a privilege level, and returns the data of the response. It
 // uses the framing of IPMI 1.5, as a console does that does not know yet whether the server speaks RMCP+, and asks for the
 // RMCP+ data.
-func (c *Client) Capabilities(ctx context.Context, level rmcp.Privilege) ([]byte, error) {
-	m, err := c.LegacyCommand(ctx, netFnApp, getChannelAuthCapabilities, 0x80|thisChannel, byte(level))
+func (c *Client) Capabilities(ctx context.Context, level ipmi.Privilege) ([]byte, error) {
+	m, err := c.LegacyCommand(ctx, ipmi.NetFnApp, ipmi.CommandAuthenticationCapabilities, 0x80|thisChannel, byte(level))
 	return m.Data, err
 }
 
@@ -440,7 +430,7 @@ func (c *Client) CipherSuites(ctx context.Context) ([]byte, error) {
 	const most, lists = 16, 64 // record bytes in an answer, and answers
 	var records []byte
 	for i := range byte(lists) {
-		m, err := c.Command(ctx, netFnApp, getChannelCipherSuites, thisChannel, rmcp.PayloadIPMI, 0x80|i)
+		m, err := c.Command(ctx, ipmi.NetFnApp, ipmi.CommandCipherSuites, thisChannel, rmcp.PayloadIPMI, 0x80|i)
 		if err != nil {
 			return nil, err
 		}

@@ -1,0 +1,22 @@
+address: 1
+channel: 2
+systemPowerNotification: true
+devicePowerNotification: true
+static: true
+logsAgentErrors: true
+logAccessErrors: true
+eventMessages: 3
+chassisDevice: true
+bridge: true
+eventGenerator: true
+eventReceiver: true
+inventoryDevice: true
+logDevice: true
+repositoryDevice: true
+sensorDevice: true
+entity:
+  id: 4
+  instance: 5
+  container: true
+oem: 6
+idString: name

@@ -86,7 +86,7 @@ func (a *API) refusal(err error) huma.StatusError {
 	if no, is := errors.AsType[Refusal](err); is {
 		return no
 	}
-	return a.Refuse(err)
+	return a.config.Refuse(err)
 }
 
 // Changes makes a call that gives the events of a log to clients that follow it. log is the Answer of an eventlog.Log, or calls

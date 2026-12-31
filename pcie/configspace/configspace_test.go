@@ -277,6 +277,63 @@ func TestLink(t *testing.T) {
 	}
 }
 
+// panics reports whether f panics.
+func panics(f func()) (did bool) {
+	defer func() { did = recover() != nil }()
+	f()
+	return false
+}
+
+// A link that SetLink takes can be saved and loaded. Any other is a mistake of the program, and changes nothing.
+func TestLinksThatFit(t *testing.T) {
+	untold := full
+	untold.Speed, untold.Width = 0, 0
+	for _, c := range []struct {
+		name         string
+		is           Description
+		speed, width int
+		fits         bool
+	}{
+		{"the best", full, full.Speed, full.Width, true},
+		{"the slowest and narrowest", full, 1, 1, true},
+		{"a speed alone", full, 2, 0, true},
+		{"one faster than the best", full, full.Speed + 1, 0, false},
+		{"a speed that spills into the width", full, 1 << 4, 0, false},
+		{"one wider than the best", full, 0, 2 * full.Width, false},
+		{"lanes that no link has", full, 0, 3, false},
+		{"a speed below 0", full, -1, 0, false},
+		{"a width below 0", full, 0, -1, false},
+		{"a speed where the best is not told", untold, 1, 0, false},
+		{"a width where the best is not told", untold, 0, 1, false},
+		{"none where the best is not told", untold, 0, 0, true},
+	} {
+		s := New(c.is)
+		before := s.Save()
+		if panics(func() { s.SetLink(c.speed, c.width) }) == c.fits {
+			t.Errorf("%s: taken %t, want %t", c.name, !c.fits, c.fits)
+		}
+		saved := s.Save()
+		if !c.fits && saved != before {
+			t.Errorf("%s: it is refused and has changed the function", c.name)
+		}
+		if err := New(c.is).Load(saved); err != nil {
+			t.Errorf("%s: saved, it cannot be loaded: %v", c.name, err)
+		}
+		saved.Speed, saved.Width = c.speed, c.width
+		if err := New(c.is).Load(saved); (err == nil) != c.fits {
+			t.Errorf("%s: a saved one gives %v", c.name, err)
+		}
+	}
+	s, slower := New(full), full
+	slower.Speed--
+	s.SetLink(full.Speed, 0)
+	if !panics(func() { s.Describe(slower) }) {
+		t.Error("a description whose best is below the link that was set is taken")
+	}
+	s.SetLink(slower.Speed, 0)
+	s.Describe(slower)
+}
+
 // The bits are those of the specification's two status registers.
 func TestErrorBits(t *testing.T) {
 	const correctable, uncorrectable = 0x110, 0x104

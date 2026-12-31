@@ -20,6 +20,7 @@ package qmp
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -115,9 +116,7 @@ type call struct {
 //
 // The client owns conn. New closes it on failure, and Close closes it later. Closing conn must end its reads and writes.
 func New(ctx context.Context, conn io.ReadWriteCloser, o Options) (*Client, error) {
-	if o.Clock == nil {
-		o.Clock = clock.Real()
-	}
+	o.Clock = cmp.Or(o.Clock, clock.Real())
 	if o.Handler == nil {
 		o.Handler = func(Event) {}
 	}

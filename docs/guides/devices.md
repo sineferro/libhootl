@@ -7,14 +7,16 @@ of the device. The program and QEMU talk over a unix socket. For some devices th
 |---|---|---|---|
 | A PCI Express card in a server | `pcie/vfiouser` | `vfio-user-pci` | Your program |
 | A sensor, an EEPROM or another part on an I2C bus of a management controller | `qemu/devices/i2c` | `i2c-extern` | QEMU |
+| A device whose firmware the controller updates by PLDM | `qemu/devices/pldm` | `i2c-extern` and `i2c-extern-controller` | QEMU |
 | To read and write such a bus as a second master | `qemu/devices/i2c` | `i2c-extern-controller` | QEMU |
 | The server's chipset on the eSPI bus of an AST2600 | `qemu/devices/espi` | `espi-extern` | QEMU |
-| To send IPMI to a management controller as its server does | `qemu/devices/ipmi` | `i2c-extern-controller` for SSIF, none for KCS | QEMU |
+| To send IPMI to a controller as its server does | `qemu/devices/inband` | `i2c-extern-controller` for SSIF, none for KCS | QEMU |
+| To answer the IPMI of a server as its controller | `qemu/devices/inband` | `ipmi-bmc-extern` | QEMU |
 | To control QEMU itself | `qemu/qmp` | None: it is the monitor | QEMU |
 
-The three devices with `extern` in their names are in the builds of [qemu-build](https://github.com/sineferro/qemu-build), and in
-no release of QEMU. `espi-extern` is there from 11.2.0-sineferro-4 on. The others need only QEMU: `vfio-user-pci` is there from
-10.1 on, on Linux.
+`i2c-extern`, `i2c-extern-controller` and `espi-extern` are in the builds of
+[qemu-build](https://github.com/sineferro/qemu-build), and in no release of QEMU. `espi-extern` is there
+from 11.2.0-sineferro-4 on. The others need only QEMU: `vfio-user-pci` is there from 10.1 on, on Linux.
 
 ## A PCI Express card
 
@@ -60,6 +62,22 @@ Close the connection to end `Serve`. Each part has a device and a socket of its 
 firmware reads the new value the next time that it asks. A `Device` of your own must answer at once from what it holds, because
 QEMU stops the whole machine until it does.
 
+## A device with firmware
+
+A device that speaks PLDM needs two of QEMU's devices on one bus, because over MCTP it answers by a write of its own:
+
+```
+  -chardev socket,id=d1,path=d1.sock,server=on,wait=off \
+  -device i2c-extern,chardev=d1,bus=aspeed.i2c.bus.4,address=0x1d \
+  -chardev socket,id=d1c,path=d1c.sock,server=on,wait=off \
+  -device i2c-extern-controller,chardev=d1c,bus=aspeed.i2c.bus.4
+```
+
+Make a `pldm.Device`, and `Bind` it to a `Part` of your own, which has the versions. Serve it with `i2c.Serve` at the first
+socket, and give `Run` a function that connects to the second. Call `Changed` each time that the part has something new. The
+[example](../../qemu/devices/pldm/example_test.go) has both ends. The firmware has to know that an endpoint is on that bus, and
+at which address: QEMU cannot tell it.
+
 ## The chipset
 
 ```
@@ -72,13 +90,25 @@ firmware sees the wires change in the order of a real chipset. Call `Settle` bef
 that the wires show each. When the connection ends, connect again and call `Serve` again. Messages that were on their way are sent
 again. Of the power, the firmware sees only the state that holds then.
 
+## The controller of a server
+
+Start QEMU with `-chardev socket,id=bmc,path=bmc.sock,server=on,wait=off -device ipmi-bmc-extern,id=bmc0,chardev=bmc -device
+isa-ipmi-kcs,bmc=bmc0`. Connect to the socket once QEMU's monitor has greeted, as a connection made earlier ends QEMU. Then call
+`inband.Serve` with it and a function that answers. The software of the server finds a controller as it does on real hardware, and
+each of its requests is a call of the function. Answer within 4 seconds, since QEMU answers with a timeout then. In place of
+`isa-ipmi-kcs`, `smbus-ipmi` gives the server a controller on its SMBus, where an answer has at most 252 bytes of data.
+
 ## QEMU itself
 
 Give QEMU a monitor, as with `-qmp unix:qmp.sock,server=on,wait=off`, and give the connection to `qmp.New`. Then `Run` sends a
 command, and `Options` has a handler for events. A PCI card can so be plugged in while the machine runs, by `device_add`.
 
+If your program starts the QEMU too, take `qemu/child`. It gives you the monitor without a socket on the disk, and the QEMU ends
+with your program. For the systems that are not Linux, call `group.Reaper` first in your `main`.
+
 ## Without a QEMU
 
 Most tests of a device need none. A `vfiouser.Function` can be read and written directly, a part on a bus is served on one end of
-a `net.Pipe` while an `i2c.Controller` holds the other, and `qemu/devices/espi/espitest` stands for QEMU and the firmware. The
-tests in [qemu/e2e](../../qemu/e2e) then show that a real QEMU agrees.
+a `net.Pipe` while an `i2c.Controller` holds the other, and `qemu/devices/espi/espitest` stands for QEMU and the firmware.
+`qemu/devices/inband/inbandtest` stands for a server that asks its controller. The tests in
+[qemu/e2e](../../qemu/e2e) then show that a real QEMU agrees.

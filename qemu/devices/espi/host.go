@@ -13,10 +13,11 @@
 package espi
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/binary"
-	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"sync"
@@ -150,9 +151,7 @@ type Host struct {
 
 // New returns a host. Its computer is off until Set is called.
 func New(cfg Config) *Host {
-	if cfg.Clock == nil {
-		cfg.Clock = clock.Real()
-	}
+	cfg.Clock = cmp.Or(cfg.Clock, clock.Real())
 	if cfg.Temperature == nil {
 		cfg.Temperature = func() (int, bool) { return 0, false }
 	}
@@ -223,8 +222,9 @@ func (h *Host) Settle(ctx context.Context) bool {
 }
 
 // Serve runs the host on conn, a connection to the socket of QEMU's device, and closes conn at the end. It returns when the
-// connection ends or when QEMU breaks the protocol. Connect again and call Serve again to continue.
-func (h *Host) Serve(conn net.Conn) {
+// connection ends: nil if it ended between two messages, and an error otherwise. The error wraps ErrFrame or ErrVersion if the
+// emulator is to blame. To end Serve, close conn. To continue, connect again and call Serve again.
+func (h *Host) Serve(conn net.Conn) error {
 	frames, failed := make(chan frame), make(chan error, 1)
 	quit := make(chan struct{})
 	var reader sync.WaitGroup
@@ -262,7 +262,7 @@ func (h *Host) Serve(conn net.Conn) {
 		out, due := h.step(now)
 		if len(out) > 0 {
 			if _, err := conn.Write(out); err != nil {
-				return
+				return err
 			}
 		}
 		if h.work() {
@@ -285,13 +285,10 @@ func (h *Host) Serve(conn net.Conn) {
 			disarm()
 		}
 		switch {
-		case errors.Is(err, errVersion):
-			h.log("the emulator speaks another version of the eSPI bus's protocol: nothing is on the firmware's eSPI bus")
-		case errors.Is(err, errWrong):
-			h.log("the emulator broke the protocol of the eSPI bus: it is connected to anew")
-		}
-		if err != nil {
-			return
+		case err == io.EOF:
+			return nil
+		case err != nil:
+			return err
 		}
 	}
 }
@@ -363,7 +360,7 @@ func (h *Host) take(f frame) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if (f.kind == typeHello) == h.met {
-		return errWrong
+		return ErrFrame
 	}
 	switch f.kind {
 	case typeHello:
@@ -383,7 +380,7 @@ func (h *Host) take(f frame) error {
 	case typeTaken:
 		return h.link.gone(f.body)
 	default:
-		return errWrong
+		return ErrFrame
 	}
 	return nil
 }
@@ -456,7 +453,7 @@ func (h *Host) Readied() (names []string) {
 func (h *Host) asked(body []byte) error {
 	packet := body[oobPrefix:]
 	if int(packet[1]&0x0f)<<8|int(packet[2]) != len(packet)-packetHeader {
-		return errWrong
+		return ErrFrame
 	}
 	k, err := h.link.take(oobChannel, body)
 	if err != nil {
@@ -623,7 +620,7 @@ func (h *Host) move(now time.Time) bool {
 // warning too.
 func (h *Host) fall(now time.Time) {
 	h.phase, h.since, h.acked = down, now, false
-	if h.want.Power == On && h.want.Cycles == h.shown.Cycles {
+	if h.want.Power != Off && h.want.Cycles == h.shown.Cycles {
 		h.wire(groupReset, told(platformReset, 0))
 		h.shown = Computer{Starting, h.want.Resets, h.want.Cycles}
 		return

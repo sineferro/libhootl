@@ -935,6 +935,46 @@ func TestSlowReaderOfARealSocket(t *testing.T) {
 	must(t, await.Within(t, over, "the end of Serve"))
 }
 
+// halves is a listener whose connections tell of the end of their own half, and of their close.
+type halves struct {
+	net.Listener
+	told chan string
+}
+
+type half struct {
+	*net.TCPConn
+	told chan string
+}
+
+func (l halves) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return half{c.(*net.TCPConn), l.told}, nil
+}
+
+func (h half) CloseWrite() error { h.told <- "its half"; return h.TCPConn.CloseWrite() }
+func (h half) Close() error      { h.told <- "all"; return h.TCPConn.Close() }
+
+// What a client still sends when it is refused is on its way as the server closes. A connection that is closed with something
+// unread is reset, so the server ends its own half first.
+func TestRefusalIsNoReset(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	must(t, err)
+	told := make(chan string, 9)
+	go httpserver.Serve(t.Context(), halves{l, told}, httpserver.Config{Handler: http.HandlerFunc(hello)})
+	c, err := net.Dial("tcp", l.Addr().String())
+	must(t, err)
+	defer c.Close()
+	go io.WriteString(c, "GET / HTTP/1.1\r\nHost: x\r\na: "+strings.Repeat("a", 300<<10)+"\r\n\r\n")
+	for _, want := range []string{"its half", "all"} {
+		if got := await.Within(t, told, "the server to end the connection"); got != want {
+			t.Errorf("the server closes %s, want %s", got, want)
+		}
+	}
+}
+
 // A deadline that a handler sets holds for its own call only. Net/http itself does not reset it before the next call.
 func TestDeadlineOfOneCall(t *testing.T) {
 	for name, config := range map[string]bool{"plain text": false, "TLS": true} {

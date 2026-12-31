@@ -1,0 +1,31 @@
+name: run a release
+description: Runs the program of a release in the background, for the steps after it, until the job ends
+inputs:
+  repository:
+    description: Whose release it is, as OWNER/NAME. The program is its file NAME-linux-amd64, or that for arm64
+  version:
+    description: The release, by its tag vX.Y.Z or by the whole commit that the tag is of
+  program:
+    description: A program of your own to run, by its path, in place of that of a release
+  args:
+    description: The arguments of the program, one to a line. Without ready the program is only fetched, and there may be none
+  ready:
+    description: A regular expression for the line that the program writes to its standard output once it is ready
+  ready-within:
+    description: How many seconds that may take
+    default: '300'
+  dir:
+    description: A directory in the temporary one of the runner, with files for the program. It is removed with the rest
+  logs:
+    description: More files to show at the end than the standard error, one pattern to a line, within the directory of the run
+outputs:
+  program:
+    description: The path of the program
+  dir:
+    description: The directory of the run. The program writes to the files stdout and stderr in it
+  ready:
+    description: The line that said that the program is ready
+runs:
+  using: node24
+  main: index.js
+  post: index.js

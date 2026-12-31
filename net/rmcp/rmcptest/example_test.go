@@ -8,6 +8,7 @@ import (
 	"net"
 
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/libhootl/net/rmcp/rmcptest"
 )
@@ -23,14 +24,14 @@ func Example() {
 	defer console.Close()
 	ctx := context.Background()
 	suite, _ := rmcp.LookupSuite(17)
-	role := rmcp.Role(rmcp.PrivilegeOperator)
+	role := rmcp.Role(ipmi.PrivilegeOperator)
 	s, err := console.Login(ctx, rmcptest.Login{Suite: suite, Role: role, User: "operator", Password: "a password"})
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	const application, getDeviceID = 0x06, 0x01
-	answer, err := s.Command(ctx, application, getDeviceID)
+	const getDeviceID = 0x01
+	answer, err := s.Command(ctx, ipmi.NetFnApp, getDeviceID)
 	fmt.Printf("% x, %v\n", answer.Data, err)
 	fmt.Println(s.Close(ctx))
 }

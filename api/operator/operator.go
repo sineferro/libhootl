@@ -98,7 +98,7 @@ type Config struct {
 
 // API serves the calls of a Config. Make one with New.
 type API struct {
-	Config
+	config   Config
 	huma     huma.API
 	paths    *http.ServeMux         // finds the path, and passes a request with a method of that path on to calling
 	calling  *http.ServeMux         // finds the call
@@ -132,7 +132,7 @@ func New(c Config) *API {
 	if c.Write == nil {
 		c.Write = func(w io.Writer, v any) error { return json.MarshalWrite(w, v, json.Deterministic(true)) }
 	}
-	a := &API{Config: c, paths: http.NewServeMux(), calling: http.NewServeMux(), calls: map[string]Call{},
+	a := &API{config: c, paths: http.NewServeMux(), calling: http.NewServeMux(), calls: map[string]Call{},
 		bodies: map[reflect.Type]*form{}, follows: map[string]bool{}, fixed: map[string]bool{}}
 	format := huma.Format{Marshal: a.write, Unmarshal: a.read}
 	document := &huma.OpenAPI{OpenAPI: "3.1.0", Info: &c.Info, Tags: c.Groups,
@@ -206,7 +206,7 @@ func (a *API) write(w io.Writer, v any) error {
 	text, is := v.(answer)
 	if !is {
 		var b bytes.Buffer
-		if err := a.Write(&b, v); err != nil {
+		if err := a.config.Write(&b, v); err != nil {
 			return err
 		}
 		text = b.Bytes()
@@ -221,7 +221,7 @@ type answer []byte
 // written turns an answer into JSON while the status can still change. If that fails later, huma panics.
 func (a *API) written(c huma.Context, _ string, v any) (any, error) {
 	var b bytes.Buffer
-	if a.Write(&b, v) == nil {
+	if a.config.Write(&b, v) == nil {
 		return answer(b.Bytes()), nil
 	}
 	return a.refuse(c, Refusal{Status: http.StatusInternalServerError, Reason: BrokenAnswer}), nil
@@ -229,7 +229,7 @@ func (a *API) written(c huma.Context, _ string, v any) (any, error) {
 
 func (a *API) refuse(c huma.Context, r Refusal) any {
 	c.SetHeader("Content-Type", jsonType)
-	c.(*answering).refused = r.Status
+	inside(c).refused = r.Status
 	return a.calls[c.Operation().OperationID].refused(r)
 }
 
@@ -239,6 +239,16 @@ type inner = huma.Context // an embedded field named Context would hide the meth
 type answering struct {
 	inner
 	refused int
+}
+
+// inside returns the answering that ask put into c. The middleware of a call may have wrapped it since, as huma.WithValue does.
+func inside(c huma.Context) *answering {
+	for {
+		if at, is := c.(*answering); is {
+			return at
+		}
+		c = c.(interface{ Unwrap() huma.Context }).Unwrap()
+	}
 }
 
 // Unwrap lets humago.Unwrap find the http.ResponseWriter of a call.

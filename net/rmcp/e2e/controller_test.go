@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 )
 
@@ -42,7 +43,7 @@ type controller struct {
 	conn   *net.UDPConn
 	key    rmcp.Key // the user's
 	bmc    rmcp.Key
-	most   rmcp.Privilege
+	most   ipmi.Privilege
 	suites []uint8
 	prompt string
 
@@ -55,7 +56,7 @@ type controller struct {
 
 type session struct {
 	hand   rmcp.Handshake
-	level  rmcp.Privilege
+	level  ipmi.Privilege
 	cipher rmcp.Cipher
 	window rmcp.Window
 	sent   uint32
@@ -71,7 +72,7 @@ func serve(t *testing.T, c *controller) *controller {
 	}
 	c.t, c.conn, c.key, c.sessions = t, conn, key(t, password), map[uint32]*session{}
 	if c.most == 0 {
-		c.most = rmcp.PrivilegeAdministrator
+		c.most = ipmi.PrivilegeAdministrator
 	}
 	done := make(chan struct{})
 	go func() {
@@ -217,7 +218,7 @@ func (c *controller) setUp(kind uint8, b []byte) []byte {
 		if s.cipher, err = s.hand.Cipher(c.key, c.bmc); err != nil {
 			return malformed(err)
 		}
-		s.open, s.level = true, rmcp.PrivilegeUser
+		s.open, s.level = true, ipmi.PrivilegeUser
 		c.mu.Lock()
 		c.opens = append(c.opens, *s)
 		c.mu.Unlock()
@@ -322,7 +323,7 @@ func (c *controller) command(b []byte, s *session) []byte {
 	case m.Command == getDevice:
 		out.Data = device
 	case m.Command == setPrivilege && len(m.Data) == 1:
-		if level := rmcp.Privilege(m.Data[0]); level > c.most {
+		if level := ipmi.Privilege(m.Data[0]); level > c.most {
 			out.Completion = 0x81
 		} else if level != 0 {
 			s.level = level

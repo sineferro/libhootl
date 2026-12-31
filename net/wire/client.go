@@ -73,12 +73,7 @@ type Client struct {
 	br   *bufio.Reader
 }
 
-func (c *Client) clock() clock.Clock {
-	if c.Clock == nil {
-		return clock.Real()
-	}
-	return c.Clock
-}
+func (c *Client) clock() clock.Clock { return cmp.Or(c.Clock, clock.Real()) }
 
 func (c *Client) timeout() time.Duration { return cmp.Or(c.Timeout, defaultTimeout) }
 

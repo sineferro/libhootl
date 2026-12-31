@@ -1,21 +1,31 @@
-# Local targets that mirror CI (.github/workflows). `make check` runs all but the fuzzing and e2e, and `make help` lists
-# all targets.
+# What CI runs (.github/workflows), and more. `make check` runs all that CI does but e2e, and `make help` lists all targets.
 
 SHELL    := bash
 GO       ?= go
 GOLANGCI ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 FUZZTIME ?= 30s
 CROSS_OS ?= linux darwin freebsd netbsd openbsd
+# COUNT=1 runs every test again. Without it, Go keeps the result of a test whose package and inputs have not changed.
+COUNT    ?=
+TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 
-.PHONY: test race e2e fuzz fmt lint cross check release-check help
+.PHONY: test test-action test-clock race e2e fuzz fmt lint cross check verdict release-check help
 
 ## test: every test, those of the repository itself too
 test:
-	$(GO) test ./...
+	$(GO) test $(TESTFLAGS) ./...
+
+## test-action: actions/run-release, run as GitHub would run it. It needs Linux and node
+test-action:
+	scripts/test-run-release.sh
+
+## test-clock: the tests of the clocks five times, also on one processor, where some faults of a clock show only
+test-clock:
+	$(GO) test -count=5 -cpu 1,2 ./clock/...
 
 ## race: the same as test, under the race detector
 race:
-	$(GO) test -race ./...
+	$(GO) test -race $(TESTFLAGS) ./...
 
 ## e2e: the tests against ipmitool and against the QEMU of the directory LIBHOOTL_QEMU, which fail without them
 e2e: export LIBHOOTL_E2E := required
@@ -50,8 +60,17 @@ cross:
 	@set -e; for os in $(CROSS_OS); do echo "cross: $$os"; export GOOS=$$os GOARCH=amd64; \
 		$(GO) build ./...; $(GO) vet ./...; done
 
-## check: all but the fuzzing and e2e
-check: lint cross test race
+## check: all that CI runs but e2e, with no test result from the cache
+check: COUNT := 1
+check: lint cross test test-action test-clock race
+	@echo 'check: passed. CI also runs, and this did not:'
+	@echo '  make e2e  needs a QEMU and ipmitool'
+	@echo '  actions/run-release, used in a job of GitHub, where make test-action has a stand-in for that'
+
+## verdict: fail unless each word of RESULTS is success. The job "ci" judges the other jobs so
+verdict:
+	@[ -n "$$RESULTS" ] || { echo 'verdict: RESULTS is empty'; exit 1; }
+	@for r in $$RESULTS; do [ "$$r" = success ] || { echo "a run ended $$r"; exit 1; }; done
 
 ## release-check: ask whether the tag VERSION=vX.Y.Z may be pushed. It pushes nothing. Needs gh
 release-check: export VERSION := $(VERSION)
@@ -70,11 +89,9 @@ release-check:
 	! grep -iE 'not (yet )?released|unreleased' README.md || no "README.md says that there is no release"; \
 	! grep -E '^[[:space:]]*(replace|exclude)([[:space:]]|$$)' go.mod || no "go.mod replaces or excludes a module"; \
 	$(GO) mod tidy -diff || no "go.mod is not tidy"; \
-	for wf in check unit race build e2e; do \
-		n=$$(gh run list --workflow "$$wf.yml" --commit "$$sha" --status success --json databaseId --jq length) || \
-			no "gh cannot list the runs of $$wf"; \
-		[ "$$n" -gt 0 ] || no "no run of $$wf has passed on $$sha"; \
-	done; \
+	n=$$(gh run list --workflow ci.yml --branch main --commit "$$sha" --status success --json databaseId --jq length) || \
+		no "gh cannot list the runs of ci"; \
+	[ "$$n" -gt 0 ] || no "ci has not passed on $$sha"; \
 	echo "$$sha may be $$VERSION: git tag $$VERSION && git push origin refs/tags/$$VERSION"
 
 ## help: list targets

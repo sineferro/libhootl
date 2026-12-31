@@ -9,7 +9,8 @@ import (
 	"testing"
 
 	"github.com/sineferro/libhootl/clock"
-	"github.com/sineferro/libhootl/qemu/devices/ipmi"
+	"github.com/sineferro/libhootl/ipmi"
+	"github.com/sineferro/libhootl/qemu/devices/inband"
 	"github.com/sineferro/libhootl/qemu/qmp"
 )
 
@@ -37,6 +38,17 @@ func (m *machine) play(n int, handle func()) {
 // respond answers an IPMI message by its netfn and command: with its data.
 func respond(message []byte) []byte {
 	return append([]byte{message[0] | 1<<2, message[1], 0}, message[2:]...)
+}
+
+// raw is the message of these bytes, which are two or more.
+func raw(b []byte) inband.Message {
+	r, _ := ipmi.ParseRequest(b)
+	return inband.Message{Request: r}
+}
+
+// responded says whether got is the answer that respond gives.
+func responded(got ipmi.Answer, message []byte) bool {
+	return got.Completion == 0 && bytes.Equal(got.Data, message[2:])
 }
 
 // The registers of KCS channel 3, and its interrupt.
@@ -160,28 +172,28 @@ func TestKCS(t *testing.T) {
 		if c.astray != 0 {
 			f.astray = f.written + c.astray
 		}
-		got, err := (&ipmi.KCS{Monitor: m.Client, Channel: 3}).Exchange(within(t), ipmi.Message{Bytes: c.message})
-		if err != nil || !bytes.Equal(got, respond(c.message)) {
-			t.Errorf("%s is answered by % x, %v", c.name, got, err)
+		got, err := (&inband.KCS{Monitor: m.Client, Channel: 3}).Exchange(within(t), raw(c.message))
+		if err != nil || !responded(got, c.message) {
+			t.Errorf("%s is answered by %+v, %v", c.name, got, err)
 		}
 	}
 }
 
 func TestKCSWithoutAnAnswer(t *testing.T) {
 	m := controller(t)
-	ask := func(k ipmi.KCS, once bool) error {
+	ask := func(k inband.KCS, once bool) error {
 		k.Monitor = m.Client
-		_, err := k.Exchange(within(t), ipmi.Message{Bytes: []byte{0x18, 1}, Once: once})
+		_, err := k.Exchange(within(t), inband.Message{Request: ipmi.Request{NetFn: 6, Command: 1}, Once: once})
 		return err
 	}
-	if err := ask(ipmi.KCS{Channel: 9}, false); !errors.Is(err, ipmi.ErrNoChannel) {
+	if err := ask(inband.KCS{Channel: 9}, false); !errors.Is(err, inband.ErrNoChannel) {
 		t.Errorf("a channel that is not there gives %v", err)
 	}
 	fast := clock.NewScaled(clock.Real())
 	if err := fast.SetScale(100); err != nil {
 		t.Fatal(err)
 	}
-	if err := ask(ipmi.KCS{Channel: 3, Clock: fast}, true); !errors.Is(err, ipmi.ErrUntaken) {
+	if err := ask(inband.KCS{Channel: 3, Clock: fast}, true); !errors.Is(err, inband.ErrUntaken) {
 		t.Errorf("a controller whose firmware does not run gives %v", err)
 	}
 
@@ -189,12 +201,12 @@ func TestKCSWithoutAnAnswer(t *testing.T) {
 	m = controller(t)
 	m.enableKCS()
 	asked := make(chan error, 1)
-	go func() { asked <- ask(ipmi.KCS{Channel: 3}, false) }()
+	go func() { asked <- ask(inband.KCS{Channel: 3}, false) }()
 	if !m.interrupt(within(t), lpcIRQ) {
 		t.Fatal("no byte came")
 	}
 	m.must("system_reset", nil)
-	if err := <-asked; !errors.Is(err, ipmi.ErrRestarted) {
+	if err := <-asked; !errors.Is(err, inband.ErrRestarted) {
 		t.Errorf("a controller that restarts gives %v", err)
 	}
 }

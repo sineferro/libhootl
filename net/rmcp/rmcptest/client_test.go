@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/libhootl/net/rmcp/rmcptest"
 )
@@ -101,12 +102,12 @@ func TestSession(t *testing.T) {
 				if s.ID != systemID || s.Sequence != 1 {
 					t.Errorf("session %#x at sequence %d", s.ID, s.Sequence)
 				}
-				for _, step := range []struct{ ask, get rmcp.Privilege }{{0, 2}, {rmcp.PrivilegeAdministrator, 4}, {0, 4}} {
+				for _, step := range []struct{ ask, get ipmi.Privilege }{{0, 2}, {ipmi.PrivilegeAdministrator, 4}, {0, 4}} {
 					if got, err := s.SetPrivilege(ctx, step.ask); err != nil || got != step.get {
 						t.Errorf("level %d after asking for %d, %v, want %d", got, step.ask, err, step.get)
 					}
 				}
-				_, err = s.SetPrivilege(ctx, rmcp.PrivilegeOEM)
+				_, err = s.SetPrivilege(ctx, ipmi.PrivilegeOEM)
 				wantErr(t, "a level over the session's", err, rmcptest.CompletionError(0x81))
 				if m, err := s.Command(ctx, app, getDevice); err != nil || m.Completion != 0 ||
 					!bytes.Equal(m.Data, []byte{0x2a}) {
@@ -144,7 +145,7 @@ func TestLoginMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	open, err := u.Open(ctx)
-	if err != nil || open.SystemID != systemID || open.Privilege != rmcp.PrivilegeOperator {
+	if err != nil || open.SystemID != systemID || open.Privilege != ipmi.PrivilegeOperator {
 		t.Errorf("Open Session Response %+v, %v", open, err)
 	}
 	two, err := u.RAKP1(ctx)
@@ -156,7 +157,7 @@ func TestLoginMessages(t *testing.T) {
 	}
 	all := p.took(3)
 	request, err := rmcp.ParseOpenRequest(packetOf(t, all[0]).Payload)
-	if err != nil || request.Privilege != rmcp.PrivilegeOperator || request.ConsoleID == 0 ||
+	if err != nil || request.Privilege != ipmi.PrivilegeOperator || request.ConsoleID == 0 ||
 		request.ConsoleID != u.Hand.ConsoleID {
 		t.Errorf("Open Session Request %+v, %v", request, err)
 	}
@@ -182,13 +183,13 @@ func TestLongKeyRefused(t *testing.T) {
 
 func TestOutsideSession(t *testing.T) {
 	c, p, _, ctx := connected(t, rightLogin)
-	if got, err := c.Capabilities(ctx, rmcp.PrivilegeOperator); err != nil || !bytes.Equal(got, capabilities) {
+	if got, err := c.Capabilities(ctx, ipmi.PrivilegeOperator); err != nil || !bytes.Equal(got, capabilities) {
 		t.Errorf("capabilities %x, %v", got, err)
 	}
 	if _, ok := decoded(t, p.took(1)[0]).(rmcp.Legacy); !ok {
 		t.Error("the capabilities are not asked for in IPMI 1.5 framing")
 	}
-	_, err := c.Capabilities(ctx, rmcp.PrivilegeUser)
+	_, err := c.Capabilities(ctx, ipmi.PrivilegeUser)
 	wantErr(t, "capabilities at a level the peer refuses", err, rmcptest.CompletionError(0xc1))
 	p.took(1)
 	legacy, err := c.LegacyCommand(ctx, app, 0x39, 4)
@@ -596,7 +597,7 @@ func TestOtherAnswers(t *testing.T) {
 }
 
 func capabilitiesOf(ctx context.Context, c *rmcptest.Client) error {
-	return second(c.Capabilities(ctx, rmcp.PrivilegeOperator))
+	return second(c.Capabilities(ctx, ipmi.PrivilegeOperator))
 }
 
 // Two sessions on one connection each take their own packets alone.

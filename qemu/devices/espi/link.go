@@ -51,7 +51,7 @@ func (l *link) meet(h hello) (fresh bool, err error) {
 		case h.taken[c] == l.sent[c]:
 			l.waiting[c] = nil
 		case l.waiting[c] == nil || h.taken[c] != l.sent[c]-1:
-			return false, errWrong
+			return false, ErrFrame
 		}
 	}
 	return false, nil
@@ -87,7 +87,7 @@ func (l *link) send(c channel, body []byte) frame {
 func (l *link) take(c channel, body []byte) (frame, error) {
 	number := binary.LittleEndian.Uint32(body)
 	if number != l.taken[c]+1 {
-		return frame{}, errWrong
+		return frame{}, ErrFrame
 	}
 	l.taken[c] = number
 	return taken(c, number), nil
@@ -97,7 +97,7 @@ func (l *link) take(c channel, body []byte) (frame, error) {
 func (l *link) gone(b []byte) error {
 	c := channel(int(b[0]) - 2)
 	if c < 0 || c >= channels || b[1] > 1 || l.waiting[c] == nil || binary.LittleEndian.Uint32(b[2:]) != l.sent[c] {
-		return errWrong
+		return ErrFrame
 	}
 	l.waiting[c] = nil
 	return nil

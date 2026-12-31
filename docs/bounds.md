@@ -1,10 +1,10 @@
 # Bounds
 
 The limits that the packages hold their input to, and what happens past them. [Design decisions](design-decisions.md#input) say
-why there are any. A limit that the caller gives, as to `files/bounded` or `files/jsonwalk`, is not here.
+why there are any. A limit that the caller gives, as to `files/bounded` or `encoding/jsonwalk`, is not here.
 
-A constant with a small letter cannot be read by a program, and is found in the sources of its package. A test compares this page
-with the constants.
+A program can read only a constant with a capital letter, and none of `extern` and `mctp`, which are internal packages. The others
+are found in the sources. A test compares this page with the constants, and fails if one whose name begins with `max` is missing.
 
 ## HTTP
 
@@ -74,10 +74,22 @@ A certificate, key or token that is refused while a server runs leaves the last 
 |---|---|---|---|
 | Objects and arrays within one another in a document | 64 | `jsondoc.maxDepth` | An error, or `false` |
 | The same in a resource | 64 | `redfish.maxDepth` | An error |
+| Names that the open objects of a document have, for `jsondoc.Faulty` | 65536 | `jsondoc.maxNamesHeld` | It returns `true` |
+| The bytes of a pointer to a value, for `jsondoc.VisitScalars` | 1024 | `jsondoc.maxPointer` | `ErrBound` |
+| The same for `jsondoc.ReadTree` | 2048 | `jsondoc.maxComparedPointer` | `ErrShape` |
+| The bytes of a pointer to a link in a resource | 1024 | `redfish.maxPointer` | An error |
+| The bytes of the path of the sessions | 1024 | `redfish.maxSessions` | It counts as not named |
 | Properties in a `$select` | 256 | `redfish.maxSelect` | The query is refused |
 | Names in the path to one of them | 16 | `redfish.maxSegments` | The query is refused |
 | Objects and arrays within one another in a PATCH | 8 | `redfish.maxPatchDepth` | The body is refused |
 | Properties that a PATCH sets | 4096 | `redfish.maxProperties` | The body is refused |
+
+## Secrets in a text
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| Secrets that overlap, which are replaced as one | 64 KiB | `credential.maxSpan` | They are replaced as several |
+| Objects and arrays within one another | 10000 | `credential.maxNest` | What is deeper is read as text, and not as JSON |
 
 ## IPMI
 
@@ -86,15 +98,55 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | A datagram | 65507 | `rmcp.maxDatagram` | `ErrValue` for one to be written |
 | The bytes of a user's name | 16 | `rmcp.maxName` | `ErrNameLength` |
 | The bytes of a password | 20 | `rmcp.keySize` | `ErrKeyLength` |
-| The bytes of a message over KCS, each way | 300 | `ipmi.maxKCS` | An error |
-| The bytes of a message over SSIF, each way | 255 | `ipmi.maxSSIF` | An error |
+| The bytes of a message over KCS, each way | 300 | `inband.maxKCS` | An error |
+| The bytes of a message over SSIF, each way | 255 | `inband.maxSSIF` | An error |
+| The bytes of a message of a server to the program that is its controller | 300 | `extern.MaxMessage` | It gets no answer |
+
+## InfiniBand's cable
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| The words of 4 bytes in a packet, as its header has 11 bits for them | 2047 | `iblink.maxWords` | `ErrPacket`. `MaxSize` is a buffer for the longest datagram |
+
+## Listings of PCI functions
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| A listing | 64 MiB | `pci.maxBytes` | It is refused |
+| A line of one | 64 KiB | `pci.maxLine` | The listing is refused |
+| Functions of a computer | 16384 | `pci.maxFunctions` | The listings are refused |
+| Root buses, to compare two computers | 1024 | `pci.maxRoots` | They are not compared |
+
+## PLDM over MCTP
+
+What is over a limit is dropped or refused, and told to `Config.Log` once for each cause.
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| The bytes of a frame after the address | 258 | `mctp.MaxFrame` | The next byte is refused on the bus |
+| The bytes of a message | 2048 | `mctp.MaxMessage` | The message is dropped |
+| The packets of a message | 40 | `mctp.MaxPackets` | The message is dropped |
+| Messages that are being put together | 2 | `mctp.assemblies` | The first packet of another is dropped |
+| The time between two packets of a message | 1 s | `mctp.idle` | The message is dropped |
+| Frames that wait for the device | 8 | `pldm.queued` | The first byte of the next is refused on the bus |
+| Answers that are kept for a request that comes again | 8 | `pldm.kept` | The oldest is forgotten |
+| An image | 64 MiB | `pldm.maxImage` | The component is refused |
+| The bytes that the device asks for at once | 1024 | `pldm.maxChunk` | It asks for no more |
+| The time that the device waits in an update for the controller | 120 s | `pldm.idleAfter` | The update ends |
+| The time for an answer to the device | 2 s | `pldm.answerWithin` | It asks again, three times in all |
 
 ## QEMU and its devices
 
 | What | At most | Constant | Past it |
 |---|---|---|---|
+| A QEMU's standard error, for a caller that takes this value | 8 KiB | `child.MaxStderr` | The rest is dropped |
+| The time for the rest of a console after its QEMU has ended | 2 s | `child.lastWords` | `Finish` goes on without it |
+| The time for output that a process outside the group still holds, if the caller sets none | 1 s | `group.outputDelay` | It is closed |
 | A line from QEMU's monitor | 2 MiB | `qmp.maxLine` | The client breaks |
 | Events that wait for the handler | 1024 | `qmp.maxQueue` | The client breaks, as a lost event would go unnoticed |
+| Different names of events | 4096 | `qmp.maxNames` | The client breaks |
+| The bytes of an event's name | 128 | `qmp.maxName` | The client breaks |
+| The bytes of an event's data, and of an error | 4 KiB | `qmp.maxData` | The client breaks, or the error is told without its words |
 | The time for the greeting | 1 min | `qmp.greetTime` | `New` fails |
 | The time for the answer to a command | 10 s | `qmp.answerTime` | The client breaks |
 | Answers that wait for the firmware on the eSPI bus | 8 | `espi.maxAnswers` | A further request gets no answer |

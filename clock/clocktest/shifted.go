@@ -3,6 +3,7 @@
 package clocktest
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/sineferro/libhootl/clock"
@@ -10,7 +11,9 @@ import (
 
 // Shifted returns a clock that is ahead of base by the duration by, or behind it if by is negative. NewTimerAt and AfterFuncAt
 // take the shifted time. But the value on the channel of a timer is the time of base.
-func Shifted(base clock.Clock, by time.Duration) clock.Clock { return shifted{base, by} }
+func Shifted(base clock.Clock, by time.Duration) clock.Clock {
+	return shifted{cmp.Or(base, clock.Real()), by}
+}
 
 // base is not embedded. Otherwise a method that is added to Clock later would work here without being shifted.
 type shifted struct {

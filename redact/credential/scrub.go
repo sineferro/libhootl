@@ -90,7 +90,7 @@ func (s *Scrub) String(v string) string {
 // through FirstPass.Again.
 //
 // If the source failed too, the error wraps both ErrAgain and the error of the source.
-var ErrAgain = errors.New("the text may still hold a secret and has to be read through Again")
+var ErrAgain = errors.New("credential: the text may still hold a secret and has to be read through Again")
 
 // ending returns the error with which the pass ends if its source ended with err.
 func (x *FirstPass) ending(err error) error {

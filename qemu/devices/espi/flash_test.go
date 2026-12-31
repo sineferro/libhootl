@@ -190,8 +190,8 @@ func TestFlash(t *testing.T) {
 				was := c.held()
 				b.Ask(packet)
 				<-over
-				if !bytes.Equal(c.held(), was) || !strings.Contains(w.told(), "broke the protocol") {
-					t.Errorf("%s: the chip changed, or the log says %q", what, w.told())
+				if !bytes.Equal(c.held(), was) || !errors.Is(w.ended, ErrFrame) {
+					t.Errorf("%s: the chip changed, or Serve = %v", what, w.ended)
 				}
 			}
 		})

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/libhootl/redfish"
 )
 
@@ -46,6 +46,23 @@ func TestSamePath(t *testing.T) {
 	for _, other := range [][2]string{{"/a/b", "/a"}, {"/a", "/A"}, {"http://h/a", "/a"}, {"//a", "/a"}} {
 		if redfish.SamePath(other[0], other[1]) {
 			t.Errorf("SamePath(%q, %q) = true", other[0], other[1])
+		}
+	}
+}
+
+func TestLocal(t *testing.T) {
+	for link, want := range map[string]string{
+		"https://bmc.example:8443/redfish/v1/Systems/1?a#/b": "/redfish/v1/Systems/1?a#/b",
+		"http://192.0.2.1/redfish":                           "/redfish",
+		"https://bmc.example?$top=1":                         "?$top=1",
+		"https://bmc.example":                                "",
+		"/redfish/v1":                                        "/redfish/v1",
+		"/redfish?at=http://bmc/a":                           "/redfish?at=http://bmc/a",
+		"ftp://bmc.example/image":                            "ftp://bmc.example/image",
+		"//bmc.example/redfish":                              "//bmc.example/redfish",
+	} {
+		if got := redfish.Local(link); got != want {
+			t.Errorf("Local(%q) = %q, want %q", link, got, want)
 		}
 	}
 }

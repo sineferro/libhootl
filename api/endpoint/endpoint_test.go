@@ -23,7 +23,7 @@ import (
 
 	"github.com/sineferro/libhootl/api/endpoint"
 	"github.com/sineferro/libhootl/api/operator"
-	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/files/secret"
 	"github.com/sineferro/libhootl/net/listen"
 	"github.com/sineferro/libhootl/net/tlscert"
@@ -146,7 +146,7 @@ func TestRefusals(t *testing.T) {
 	must(t, err)
 	at("open-key", string(b), 0o604)
 	type given = endpoint.Config
-	const usage, refused = program.Usage, program.Refused
+	const usage, refused = exitcode.Usage, exitcode.Refused
 	const local, public = "127.0.0.1:0", "0.0.0.0:0"
 	socket, made := "unix:"+filepath.Join(dir, "s"), filepath.Join(dir, "made")
 	taken, err := net.Listen("tcp", local)
@@ -155,7 +155,7 @@ func TestRefusals(t *testing.T) {
 
 	for name, c := range map[string]struct {
 		config given
-		code   program.Code
+		code   exitcode.Code
 		is     error // nil if the words are enough
 		says   string
 	}{
@@ -201,8 +201,8 @@ func TestRefusals(t *testing.T) {
 				s.Close()
 				t.Fatal("it was opened")
 			}
-			if program.CodeOf(err) != c.code || c.is != nil && !errors.Is(err, c.is) || !strings.Contains(err.Error(), c.says) {
-				t.Errorf("code %d, %v; want code %d, %v and %q", program.CodeOf(err), err, c.code, c.is, c.says)
+			if exitcode.Of(err) != c.code || c.is != nil && !errors.Is(err, c.is) || !strings.Contains(err.Error(), c.says) {
+				t.Errorf("code %d, %v; want code %d, %v and %q", exitcode.Of(err), err, c.code, c.is, c.says)
 			}
 			if strings.Contains(err.Error(), admins) || strings.Contains(err.Error(), "MARKED") {
 				t.Errorf("the error quotes a token: %v", err)
@@ -274,7 +274,7 @@ func TestATokenThatNobodyGave(t *testing.T) {
 	if open(t, endpoint.Config{Address: "127.0.0.1:0"}).Ready().Token == token {
 		t.Error("two programs have the same token")
 	}
-	if _, err := first.Beside("0.0.0.0:0"); !errors.Is(err, listen.ErrPublic) || program.CodeOf(err) != program.Usage {
+	if _, err := first.Beside("0.0.0.0:0"); !errors.Is(err, listen.ErrPublic) || exitcode.Of(err) != exitcode.Usage {
 		t.Errorf("beside it at an address for others: %v", err)
 	}
 }
@@ -476,7 +476,7 @@ func TestTheEnd(t *testing.T) {
 func TestAListenerThatFails(t *testing.T) {
 	s := open(t, endpoint.Config{Address: isolate.Loopback(), Token: admins})
 	s.Close()
-	if err := s.Serve(t.Context(), roles(s.Tokens())); err == nil || program.CodeOf(err) != program.Internal {
+	if err := s.Serve(t.Context(), roles(s.Tokens())); err == nil || exitcode.Of(err) != exitcode.Internal {
 		t.Errorf("it gave %v", err)
 	}
 }

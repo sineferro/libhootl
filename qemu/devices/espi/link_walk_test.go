@@ -4,11 +4,11 @@ package espi
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +21,7 @@ type farEnd struct {
 	sleep, reset byte
 	master       bool
 	quiet        bool // the firmware acknowledges no warning
+	cut          bool // the server lost its power
 	says         []frame
 	went         []string
 }
@@ -51,6 +52,7 @@ func (c *farEnd) takes(sent []frame) (wrong string) {
 				c.went = append(c.went, fmt.Sprintf("%02x:%x=%x", g, mask, level))
 				switch g {
 				case groupSleep:
+					c.cut = c.cut || c.sleep&mask&^level != 0
 					c.sleep = c.sleep&^mask | level&mask
 				case groupReset:
 					was := c.reset
@@ -75,7 +77,7 @@ func (c *farEnd) takes(sent []frame) (wrong string) {
 
 // The computer goes through its power, resets and cycles at any time, whatever the wires are at.
 func TestWalk(t *testing.T) {
-	at := map[Power][2]byte{Off: {0, 0}, Starting: {7, 0}, On: {7, 3}}
+	at := map[Power][]([2]byte){Off: {{0, 0}}, Starting: {{7, 0}, {7, susStat}}, On: {{7, 3}}} // a reset leaves SUS_STAT high
 	t.Run("the wires end at the computer, whatever it did on the way", func(t *testing.T) {
 		for seed := range uint64(200) {
 			r := rand.New(rand.NewPCG(seed, 0)) //nolint:gosec // the same walk each time
@@ -87,6 +89,13 @@ func TestWalk(t *testing.T) {
 			c.says = []frame{hello{version: version, id: 7}.frame(), c.state()}
 			// goes has the far end say all that waits, and the host do what it then can.
 			goes := func() {
+				powered := f.h.configured && f.h.shown.Power != Off && now.Power != Off && f.h.shown.Cycles == now.Cycles
+				c.cut = false
+				defer func() {
+					if c.cut && powered {
+						t.Fatalf("walk %d: a server that kept its power is shown without it, after %v", seed, c.went)
+					}
+				}()
 				for len(c.says) > 0 {
 					said := c.says[0]
 					c.says = c.says[1:]
@@ -105,7 +114,7 @@ func TestWalk(t *testing.T) {
 				switch r.IntN(6) {
 				case 0:
 					p := Power(r.IntN(3))
-					if p < now.Power { // it goes there by way of off
+					if p == Off && now.Power != Off || p < now.Power && r.IntN(2) == 0 { // else it is held in a reset
 						now.Cycles++
 					}
 					now.Power = p
@@ -125,7 +134,8 @@ func TestWalk(t *testing.T) {
 				f.now = f.now.Add(stepBound)
 				goes()
 			}
-			if got := [2]byte{c.sleep, c.reset & 3}; got != at[now.Power] || f.h.shown != now || f.h.phase != still {
+			got := [2]byte{c.sleep, c.reset & 3}
+			if !slices.Contains(at[now.Power], got) || f.h.shown != now || f.h.phase != still {
 				t.Errorf("walk %d: the wires are %v for %+v, after %v", seed, got, now, c.went)
 			}
 		}
@@ -243,7 +253,7 @@ func TestSettleAfterAMove(t *testing.T) {
 	}
 }
 
-// An emulator that speaks another version of the protocol is told of, once.
+// An emulator that speaks another version of the protocol ends Serve each time, with an error that says so.
 func TestAnotherVersion(t *testing.T) {
 	w := newWired(t)
 	for range 2 {
@@ -252,10 +262,9 @@ func TestAnotherVersion(t *testing.T) {
 		if _, err := far.Write(frame{typeHello, body}.append(nil)); err != nil {
 			t.Fatal(err)
 		}
-		w.h.Serve(conn) // which ends by itself
+		if err := w.h.Serve(conn); !errors.Is(err, ErrVersion) || w.told() != "" {
+			t.Errorf("Serve = %v, and the log says %q", err, w.told())
+		}
 		far.Close()
-	}
-	if got := w.told(); strings.Count(got, "level=WARN") != 1 || !strings.Contains(got, "another version") {
-		t.Errorf("the log says %q", got)
 	}
 }

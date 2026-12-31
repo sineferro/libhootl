@@ -3,7 +3,7 @@
 // Package i2c simulates devices on the I2C buses of a management controller that a QEMU emulates, so that the controller's
 // firmware finds the sensors, EEPROMs and other parts of a real board.
 //
-// To add a part, make one with NewSensor, NewEEPROM, NewRegisters, NewClock or NewPMBus, or write your own Device. Then connect
+// To add a part, make one with NewSensor, NewEEPROM, NewRegisters, NewRTC or NewPMBus, or write your own Device. Then connect
 // to the socket of QEMU's device for it, and call Serve. Set the values that the part shows at any time, and use SetSilent
 // for a part that is not there.
 //

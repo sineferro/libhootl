@@ -244,6 +244,38 @@ func TestAFixedNameBesideAnOpenOne(t *testing.T) {
 	}
 }
 
+// The middleware of a call may pass on another context than it was given.
+func TestRefusalsBehindAMiddleware(t *testing.T) {
+	type key struct{}
+	valued := func(do Doer) Doer {
+		return func(a *API, op huma.Operation) {
+			op.Middlewares = append(op.Middlewares, func(c huma.Context, next func(huma.Context)) {
+				next(huma.WithValue(huma.WithValue(c, key{}, 1), key{}, "\xff"))
+			})
+			do(a, op)
+		}
+	}
+	c := testConfig()
+	c.Mend, c.Words = nil, nil
+	c.Calls = []Call{
+		{Method: "PUT", Path: "/v0/lamps", ID: "set", Example: `{"name": "a", "on": true}`, Refuses: []Reason{{400, BadBody, ""}},
+			Do: valued(Does(func(context.Context, *Body[lamp]) error { return nil }))},
+		{Method: "GET", Path: "/v0/value", ID: "value",
+			Do: valued(Gives(func(ctx context.Context, _ *struct{}) (any, error) { return ctx.Value(key{}), nil }))},
+	}
+	a := New(c)
+	for _, c := range []struct{ method, path, body, want string }{
+		{"PUT", "/v0/lamps", `{"on": 1}`, `400 {"reason":"bad-body","detail":"expected required property name to be present; ` +
+			`on: expected boolean"}`},
+		{"GET", "/v0/value", "", `500 {"reason":"broken-answer"}`},
+	} {
+		w := sends(a, c.method, c.path, strings.NewReader(c.body))
+		if got := fmt.Sprint(w.Code, " ", strings.TrimSpace(w.Body.String())); got != c.want {
+			t.Errorf("%s gives %s, want %s", c.path, got, c.want)
+		}
+	}
+}
+
 // A Config needs only its Info and its Calls. What it leaves out is this package's own.
 func TestDefaults(t *testing.T) {
 	gives := func(v any, err error) Doer {

@@ -3,6 +3,7 @@
 package clock
 
 import (
+	"cmp"
 	"errors"
 	"math"
 	"sync"
@@ -40,8 +41,9 @@ type scaledTimer struct {
 	wait Timer  // the base timer that wakes it to look again
 }
 
-// NewScaled returns a clock that starts at the time of base, in UTC, and runs at the same speed.
+// NewScaled returns a clock that starts at the time of base, in UTC, and runs at the same speed. A nil base is the real clock.
 func NewScaled(base Clock) *Scaled {
+	base = cmp.Or(base, Real())
 	now := base.Now().UTC()
 	return &Scaled{base: base, scale: 1, from: now, baseFrom: now, pending: map[*scaledTimer]struct{}{}}
 }

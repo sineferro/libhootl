@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net"
+	"net/http"
 	"reflect"
 	"slices"
 	"sync"
@@ -17,6 +19,7 @@ import (
 	"github.com/sineferro/libhootl/api/eventlog"
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/clock/duration"
+	"github.com/sineferro/libhootl/net/httpserver"
 )
 
 type event struct {
@@ -264,7 +267,7 @@ func TestAnswer(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				l, start := numbered(4, 2), time.Now()
-				got, err := l.Answer(t.Context(), clock.Real(),
+				got, err := l.Answer(t.Context(), nil, // which is the real clock
 					eventlog.Query{After: c.after, Max: 9, Wait: duration.Of(c.wait)})
 				if took := time.Since(start); err != nil || took != c.takes || got.Next != 2 || got.Whole != (c.after < 9) {
 					t.Errorf("after %s it gives %+v, %v", took, got, err)
@@ -280,6 +283,41 @@ func TestAnswer(t *testing.T) {
 			t.Errorf("after %s it gives %+v, %v", took, got, err)
 		}
 	})
+}
+
+// An answer gives back the place in which it waited. This server has one, and more clients wait in turn.
+func TestAnswersInTurn(t *testing.T) {
+	socket, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, clk := numbered(4, 2), clock.NewDriven(time.Unix(0, 0))
+	go httpserver.Serve(t.Context(), socket, httpserver.Config{Clients: 2,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, err := l.Answer(r.Context(), clk, eventlog.Query{After: l.Last(), Wait: duration.Of(time.Minute)}); err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
+		})})
+	for range 3 {
+		answer := make(chan int, 1)
+		go func() {
+			r, err := http.Get("http://" + socket.Addr().String())
+			if err != nil {
+				t.Error(err)
+				close(answer)
+				return
+			}
+			r.Body.Close()
+			answer <- r.StatusCode
+		}()
+		if err := clk.BlockUntil(1, 10*time.Second); err != nil {
+			t.Error("the client does not wait")
+		}
+		l.Append(event{})
+		if got := <-answer; got != http.StatusOK {
+			t.Fatalf("a client that comes after another has waited is answered with %d", got)
+		}
+	}
 }
 
 func TestAnswerRefusesAWait(t *testing.T) {

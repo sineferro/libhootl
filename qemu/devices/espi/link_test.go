@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -84,6 +85,43 @@ func (f *far) connectAt(t testing.TB, id, knows uint64, took, controllers uint32
 
 func oobAsk(number uint32, command byte) frame {
 	return frame{typeOOB, append(binary.LittleEndian.AppendUint32(nil, number), 0x21, 0, 4, 2, command, 1, 0x0f)}
+}
+
+// What the firmware was once ready for stays, though it is ready no more.
+func TestReadied(t *testing.T) {
+	state := func(ready ...int) frame {
+		f := upState(1)
+		for i := range channelNames {
+			at := f.body[8+4*i:]
+			binary.LittleEndian.PutUint32(at, binary.LittleEndian.Uint32(at)&^channelReady)
+			if slices.Contains(ready, i) {
+				at[0] |= byte(channelReady)
+			}
+		}
+		return f
+	}
+	f := newFar(40)
+	f.h.begin()
+	if err := f.h.take(hello{version: version, id: 7}.frame()); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ready []int
+		want  []string
+	}{
+		{nil, nil},
+		{[]int{0, 2}, []string{"peripheral", "OOB messages"}},
+		{nil, []string{"peripheral", "OOB messages"}},
+		{[]int{3}, []string{"peripheral", "OOB messages", "flash access"}},
+		{[]int{1}, []string{"peripheral", "virtual wires", "OOB messages", "flash access"}},
+	} {
+		if err := f.h.take(state(c.ready...)); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.h.Readied(); !slices.Equal(got, c.want) {
+			t.Errorf("ready now for %v, and once for %q, want %q", c.ready, got, c.want)
+		}
+	}
 }
 
 func TestLink(t *testing.T) {
@@ -168,7 +206,7 @@ func TestLink(t *testing.T) {
 		})
 		t.Run("counts that cannot be have this end come as another", func(t *testing.T) {
 			f, me, _ := answered(t)
-			if _, _, err := f.connect(t, 7, me.id, 5); !errors.Is(err, errWrong) {
+			if _, _, err := f.connect(t, 7, me.id, 5); !errors.Is(err, ErrFrame) {
 				t.Fatalf("err %v", err)
 			}
 			f.h.end()
@@ -191,21 +229,21 @@ func TestLink(t *testing.T) {
 		t.Run("only the first message is a hello", func(t *testing.T) {
 			f := newFar(40)
 			f.h.begin()
-			if err := f.h.take(upState(1)); !errors.Is(err, errWrong) {
+			if err := f.h.take(upState(1)); !errors.Is(err, ErrFrame) {
 				t.Errorf("a state first: %v", err)
 			}
 			hi := hello{version: version, id: 7}.frame()
 			if err := errors.Join(f.h.take(hi), f.h.take(upState(1))); err != nil {
 				t.Fatal(err)
 			}
-			if err := f.h.take(hi); !errors.Is(err, errWrong) {
+			if err := f.h.take(hi); !errors.Is(err, ErrFrame) {
 				t.Errorf("a second hello: %v", err)
 			}
 		})
 		t.Run("another version of the protocol ends the connection", func(t *testing.T) {
 			f := newFar(40)
 			f.h.begin()
-			if err := f.h.take(hello{version: 2, id: 7}.frame()); !errors.Is(err, errVersion) {
+			if err := f.h.take(hello{version: 2, id: 7}.frame()); !errors.Is(err, ErrVersion) {
 				t.Errorf("err %v", err)
 			}
 		})

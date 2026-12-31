@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/api/endpoint"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/clock/duration"
@@ -100,7 +101,7 @@ func TestServe(t *testing.T) {
 	ctx, end := context.WithCancel(t.Context())
 	defer end()
 	r, w := io.Pipe()
-	over := make(chan program.Code, 1)
+	over := make(chan exitcode.Code, 1)
 	line := []string{"serve", "--token-file", filepath.Join(t.TempDir(), "token"), "lamp.yaml"}
 	go func() {
 		code := program.Run(ctx, root(), line, w, os.Stderr)
@@ -137,7 +138,7 @@ func TestServe(t *testing.T) {
 		}
 	}
 	end()
-	if code := <-over; code != program.Done {
+	if code := <-over; code != exitcode.Done {
 		t.Errorf("exit code %d", code)
 	}
 }

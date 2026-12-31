@@ -34,8 +34,9 @@ func (w watcher) ended(pid int) error {
 	for {
 		_, err := unix.Kevent(w.queue, asked, told, nil)
 		if err != unix.EINTR {
-			// Kevent may also report an error in told: some systems refuse to watch a child that has already ended. That is
-			// fine, because the child has ended and nobody else has reaped it.
+			// Kevent reports ESRCH in told where a child has ended before it is watched, and also where somebody else has reaped
+			// it by then. No call that all these systems share tells the two apart, so both count as the end of the child. The
+			// second needs a caller who waits for every child, at the very start of this one: Start says not to wait for it.
 			return err
 		}
 	}

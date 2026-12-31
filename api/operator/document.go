@@ -96,7 +96,7 @@ func (a *API) complete(c Call, size int64) {
 	}
 	refuses := slices.Clone(c.Refuses)
 	op.Extensions = map[string]any{}
-	if a.ReadOnly != "" {
+	if a.config.ReadOnly != "" {
 		op.Extensions[forReaders] = c.Readers
 	}
 	if op.RequestBody != nil {
@@ -115,11 +115,11 @@ func (a *API) complete(c Call, size int64) {
 		refuses = append(refuses, Reason{http.StatusServiceUnavailable, Busy,
 			"Too many clients wait already. Try again in a while."})
 	}
-	if a.Token != "" {
+	if a.config.Token != "" {
 		op.Responses["401"] = &huma.Response{Description: "The token is not the API's. There is no body.",
 			Headers: map[string]*huma.Param{"WWW-Authenticate": {Schema: &huma.Schema{Const: "Bearer"}}}}
 	}
-	refusal := a.huma.OpenAPI().Components.Schemas.Schema(reflect.TypeOf(a.Refusal), true, "").Ref
+	refusal := a.huma.OpenAPI().Components.Schemas.Schema(reflect.TypeOf(a.config.Refusal), true, "").Ref
 	answer := func(text string, only *huma.Schema) *huma.Response {
 		s := &huma.Schema{Ref: refusal}
 		if only != nil {
@@ -163,13 +163,13 @@ func (a *API) operation(c Call) *huma.Operation {
 func (a *API) describe() {
 	all := a.huma.OpenAPI().Components.Schemas
 	for _, name := range []string{"reason", "detail"} {
-		if s := all.Schema(reflect.TypeOf(a.Refusal), false, ""); s.Properties[name] == nil {
+		if s := all.Schema(reflect.TypeOf(a.config.Refusal), false, ""); s.Properties[name] == nil {
 			panic("operator: the refusal of the API has no member " + name)
 		}
 	}
-	a.tidy(all, true)
+	a.config.tidy(all, true)
 	a.schedulable(all)
-	for _, c := range a.Calls {
+	for _, c := range a.config.Calls {
 		op := a.operation(c)
 		for _, p := range op.Parameters {
 			plain(p.Schema)

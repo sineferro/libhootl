@@ -40,7 +40,7 @@ func MayDoEverything(ctx context.Context) bool { return ctx.Value(everything{}) 
 // Handler serves the API to clients that send one of the tokens. It panics if Config.Token is "", as the document then says that
 // no token is needed, and if t.Admin is nil, as nobody could then do anything.
 func (a *API) Handler(t Tokens) http.Handler {
-	if a.Token == "" {
+	if a.config.Token == "" {
 		panic("operator: the document of the API has no token: serve it by Open")
 	}
 	if t.Admin == nil {
@@ -52,7 +52,7 @@ func (a *API) Handler(t Tokens) http.Handler {
 		bears := strings.EqualFold(scheme, "Bearer") && given != ""
 		admin := sha256.Sum256([]byte(t.Admin()))
 		is, reads := subtle.ConstantTimeCompare(got[:], admin[:]), 0
-		if bears && is == 0 && t.Readers != nil && a.ReadOnly != "" { // a slow file of readers must not delay the admin
+		if bears && is == 0 && t.Readers != nil && a.config.ReadOnly != "" { // a slow file of readers must not delay the admin
 			for _, token := range t.Readers() { // compare all, or the time would tell which one it was
 				one := sha256.Sum256([]byte(token))
 				reads |= subtle.ConstantTimeCompare(got[:], one[:])
@@ -76,7 +76,7 @@ func (a *API) Handler(t Tokens) http.Handler {
 // Open serves the API without tokens: every client may do everything. Use it on a Unix socket, where the permissions of the file
 // say who can connect. It panics if Config.Token is not "", as the document then says that a token is needed.
 func (a *API) Open() http.Handler {
-	if a.Token != "" {
+	if a.config.Token != "" {
 		panic("operator: the document of the API has a token: serve it by Handler")
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -95,10 +95,10 @@ func (a *API) serve(w http.ResponseWriter, r *http.Request) {
 
 // guard makes a call refuse tokens that may only read, before the body is read.
 func (a *API) guard(c *Call, op *huma.Operation) {
-	if a.ReadOnly == "" || c.Readers {
+	if a.config.ReadOnly == "" || c.Readers {
 		return
 	}
-	c.Refuses = append(slices.Clone(c.Refuses), Reason{http.StatusForbidden, ReadOnly, a.ReadOnly})
+	c.Refuses = append(slices.Clone(c.Refuses), Reason{http.StatusForbidden, ReadOnly, a.config.ReadOnly})
 	op.Middlewares = append(op.Middlewares, func(h huma.Context, next func(huma.Context)) {
 		if MayDoEverything(h.Context()) {
 			next(h)

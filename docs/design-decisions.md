@@ -16,6 +16,10 @@ is.
 wants only the clock gets only the clock. A [test](architecture.md#who-may-import-whom) holds this, because imports creep in one
 at a time.
 
+**A format that two programs speak to each other is here, with its examples.** `net/iblink` is what a simulated card and its
+switch say to each other. Each had its own reader, and a file of examples that had to be the same in both. The package knows
+neither side: a card builds its packets in place, a switch reads the management in them, and both count bytes by one rule.
+
 **The standard library first, then the usual library for the job.** That is Cobra for a command line, huma for an API that
 describes itself, and go.yaml.in for YAML. A dependency is code that nobody here has to mend. Own code needs a reason:
 
@@ -23,8 +27,8 @@ describes itself, and go.yaml.in for YAML. A dependency is code that nobody here
 |---|---|
 | `net/wire` | `net/http` changes the case and the order of headers, and adds some. A copy of a device's answer must not |
 | `clock` | A test and a simulation need timers that fire in order at their exact instants, and a scale that can change or be 0 |
-| `files/jsonwalk`, `files/jsondoc` | A decoder into a struct has no limit for each value, and loses the bytes as they were |
-| `cli/yamlfile` | It uses the usual parser, and refuses what that parser accepts and a person did not mean |
+| `encoding/jsonwalk`, `encoding/jsondoc` | A decoder into a struct has no limit for each value, and loses the bytes as they were |
+| `files/yamlfile` | It uses the usual parser, and refuses what that parser accepts and a person did not mean |
 | `redact/credential` | Replacing a text finds a secret as it is, and not as JSON, HTML or base64 wrote it |
 
 **It is for unix alone.** Process groups, unix sockets, file locks and passed file descriptors are used directly.
@@ -43,8 +47,8 @@ second reader, written quickly in a test or a new command, is the one that has n
 
 **An error about a peer's input names the rule, and never quotes the input.** Errors go into logs and bug reports, and the input
 may have a password in it. Callers compare errors with `errors.Is`. There are two exceptions, for a reader who wrote the input
-and looks for the mistake. `cli/yamlfile` quotes the file, so it is not for files with secrets, for which there is `files/secret`.
-`gqlguard.Mistakes` names what is wrong in a question, for the client that asked it.
+and looks for the mistake. `files/yamlfile` quotes the file, so it is not for files with secrets, for which there is
+`files/secret`. `gqlguard.Mistakes` names what is wrong in a question, for the client that asked it.
 
 **A mistake is refused, and not guessed around.** An unknown key in a file, a member that a call does not have, YAML that means
 something else than it seems to say: each is told at once. A quiet default would show much later, as a wrong result.
@@ -137,3 +141,18 @@ builds on a package has to test that.
 from the same code agree on their common mistakes.
 
 **What reads bytes from outside is fuzzed.** The seeds are the cases of the tables, and run in each `go test`.
+
+## A release
+
+**What judges a program is written once, and runs from `go.mod`.** `cmd/release` and `scripts/version.sh` were scripts that each
+project had a copy of, and the copies came to differ. A project now names one version of this module for the library and for both,
+and a person runs what CI runs.
+
+**The licences are those of what is linked.** To print the licences of a list that people keep fails when the list is old. To
+print all that lie in a module names data that the program does not have. So the tool asks Go what is linked, and looks at the
+root of each module and beside those packages and their embedded files.
+
+**A list still says which modules a program may link.** That is a decision, so a person writes it down. The list has to be exact:
+a line that is not needed would let the module come back without anybody looking at it.
+
+**The version is found by a shell script.** It is a few questions to git, and a program would only ask the same ones.

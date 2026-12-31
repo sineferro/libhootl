@@ -141,9 +141,6 @@ func (l *Log[E]) Answer(ctx context.Context, clk clock.Clock, q Query) (Changes[
 	if q.Wait.Duration < 0 || q.Wait.Duration > maxWait {
 		return Changes[E]{}, ErrWait
 	}
-	if clk == nil {
-		clk = clock.Real()
-	}
 	if q.Max < 1 {
 		q.Max = usual
 	}

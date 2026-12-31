@@ -167,6 +167,37 @@ func TestSnapshotAndRestore(t *testing.T) {
 	}
 }
 
+// A link that a function takes is one that its snapshot can be restored with.
+func TestEachLinkIsRestored(t *testing.T) {
+	restored := 0
+	for speed := range 17 {
+		for _, width := range []int{0, 1, 2, 3, 4, 8, 12, 16, 32} {
+			f, _ := attached(t)
+			taken := func() (ok bool) {
+				defer func() { ok = recover() == nil }()
+				f.SetLink(speed, width)
+				return true
+			}()
+			f.Stop()
+			b, err := f.Snapshot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			g := (&fake{bar: make([]byte, 4096)}).function()
+			g.Stop()
+			if err := g.Restore(b); err != nil {
+				t.Errorf("speed %d and %d lanes, taken %t: %v", speed, width, taken, err)
+			}
+			if s, w := g.Link(); taken && s == speed && w == width {
+				restored++
+			}
+		}
+	}
+	if want := (theFake.Speed + 1) * 7; restored != want {
+		t.Errorf("%d links were taken and restored, want %d", restored, want)
+	}
+}
+
 func TestSnapshotsThatDoNotFit(t *testing.T) {
 	f, _ := attached(t)
 	f.Stop()

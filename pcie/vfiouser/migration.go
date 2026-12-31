@@ -35,8 +35,8 @@ var depth = map[uint32]int{stateRunning: 0, stateP2P: 1, stateStop: 2, stateStop
 var line = []uint32{stateRunning, stateP2P, stateStop}
 
 var (
-	errState    = errors.New("no such state")
-	errTooLarge = errors.New("a saved function that could not be loaded again")
+	errState    = errors.New("vfiouser: no such state")
+	errTooLarge = errors.New("vfiouser: a saved function that could not be loaded again")
 )
 
 func (s *session) feature(b []byte) ([]byte, syscall.Errno) {

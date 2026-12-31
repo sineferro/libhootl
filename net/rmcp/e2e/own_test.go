@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/libhootl/net/rmcp/rmcptest"
 )
@@ -19,7 +20,7 @@ import (
 // both ends of the library have the same mistake, or ipmitool has one of its own.
 func TestOwnConsole(t *testing.T) {
 	const bmcKey = "key-of-the-bmc"
-	c := serve(t, &controller{suites: spoken, bmc: key(t, bmcKey), most: rmcp.PrivilegeOperator, prompt: "login: "})
+	c := serve(t, &controller{suites: spoken, bmc: key(t, bmcKey), most: ipmi.PrivilegeOperator, prompt: "login: "})
 	ctx, cancel := context.WithTimeout(context.Background(), failsafe)
 	defer cancel()
 	conn, err := net.Dial("udp", c.conn.LocalAddr().String())
@@ -45,7 +46,7 @@ func TestOwnConsole(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if level, err := s.SetPrivilege(ctx, rmcp.PrivilegeOperator); level != rmcp.PrivilegeOperator || err != nil {
+			if level, err := s.SetPrivilege(ctx, ipmi.PrivilegeOperator); level != ipmi.PrivilegeOperator || err != nil {
 				t.Errorf("the level is %d, %v", level, err)
 			}
 			if got, err := s.Command(ctx, oem, 1, 1, 2, 3); err != nil || !bytes.Equal(got.Data, []byte{1, 2, 3}) {
