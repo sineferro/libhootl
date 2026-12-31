@@ -8,12 +8,17 @@ libhootl is a set of packages, and no framework. A program takes the ones that i
 | Directory | What is in it | What it knows of hardware |
 |---|---|---|
 | `clock` | The time, as a value | Nothing |
-| `files`, `net`, `process` | What a program does with its operating system | Nothing, but for `net/rmcp`: IPMI's protocol over a network |
+| `encoding` | Forms of data that programs share, which is JSON today | Nothing |
+| `files`, `net`, `process` | What a program does with its operating system | Nothing, but for two protocols: IPMI's over a network in `net/rmcp`, and that of InfiniBand's cable in `net/iblink` |
 | `cli`, `api` | How people and programs operate a program | Nothing |
+| `ipmi` | The numbers and records of IPMI, and their bytes | A standard, never a machine |
+| `hwid` | The notations of MAC addresses, GUIDs and UUIDs | Standards, and how makers of cards make a GUID from a MAC address, never a machine |
 | `redact` | Secrets, and how to keep them out of what is written | Nothing |
 | `redfish` | The rules of Redfish, and what DMTF publishes | A standard, never a machine |
-| `pcie`, `qemu` | Devices for a virtual machine, and the control of QEMU | How a kind of device behaves, never which device a machine has |
+| `pcie`, `qemu` | Devices for a virtual machine, the control of QEMU, and how a computer lists its PCI functions | How a kind of device behaves, never which device a machine has |
 | `testing` | Help for tests | Nothing |
+| `cmd`, `scripts` | What a project runs to release a program | Nothing |
+| `actions` | What a workflow of GitHub uses | Nothing |
 | `examples` | A small program that is built on the others | |
 
 What a certain machine has, says or gets wrong is not here. That is data, and [roost](https://github.com/sineferro/roost) has the
@@ -26,9 +31,18 @@ form of it.
 - `redfish` does not import `redfish/dmtf`, because its rules hold without the data, which is large.
 - `pcie/vfiouser` imports `pcie/configspace`, and not the other way round. A configuration space can be tested without a
   protocol.
+- `ipmi` imports nothing of the module. `net/rmcp` and `qemu/devices/inband` carry its requests, each its own way, and take
+  their types from it. `ipmi/records` and `ipmi/sel` are apart, as most programs that carry requests read no record.
+- `pcie/pci` and `pcie/configspace` do not import each other. One is what an operating system says of all functions, the other the
+  registers of one function.
 - Test helpers are imported by tests, and by one another.
 - Large outside modules have few packages that may import them: huma only `api/operator`, Cobra only `cli/program`. The example
-  imports both, as a program does.
+  imports both, as a program does, and `cmd/release` imports Cobra.
+
+`actions/run-release` is no Go. It knows how a project of `scripts/version.sh` publishes its programs, and how GitHub runs an
+action. It knows nothing of the program: what that is told, and what its ready line means, is up to who uses the action. The
+action of a project, such as tyto's, is a composite one with it as a step, and names it by the commit of a release of this module.
+`internal/playaction` plays GitHub's runner for the tests of all of them.
 
 The table in [repository_test.go](../repository_test.go) has every import of this module, and of the large outside modules, that
 is allowed. A package without an entry fails the test, and so does an entry that nothing needs.
@@ -40,9 +54,17 @@ is allowed. A package without an entry fails the test, and so does an entry that
 | You have | Take |
 |---|---|
 | A document of your own that is small and trusted | `encoding/json` |
-| A document from a device or a file, whose members you know | `files/jsonwalk`, which limits each value |
-| A document that somebody else defines, in which you look for something or change a part | `files/jsondoc`, which keeps the bytes |
+| A document from a device or a file, whose members you know | `encoding/jsonwalk`, which limits each value |
+| A document that somebody else defines, in which you look for something or change a part | `encoding/jsondoc`, which keeps the bytes |
 | The body of a Redfish resource | `redfish`, which is built on `jsondoc` |
+
+### To speak IPMI
+
+| You are | Take |
+|---|---|
+| A console or a controller on a network | `net/rmcp` for the sessions, `ipmi` for what is in them |
+| The server of a controller that QEMU emulates | The types `KCS` and `SSIF` of `qemu/devices/inband` |
+| The controller of a server that QEMU emulates | `Serve` of `qemu/devices/inband` |
 
 ### To write a file
 
@@ -62,6 +84,18 @@ is allowed. A package without an entry fails the test, and so does an entry that
 | Another small HTTP API | `net/httpserver`, with `net/listen` for the address |
 | HTTP exactly as some device does | `net/wire`. The limit on a body that a client sends, and the time for it, are yours to set |
 | A protocol of your own on a socket of this computer | `net/unixsocket`, and `listen.Accept` for the loop |
+
+### To run a program
+
+| It is | Take |
+|---|---|
+| A QEMU | `qemu/child`: with a monitor and a console, and it ends with your program on every system |
+| Any other program | `process/group`: what it started ends with it. You choose what becomes of it if your program is killed |
+
+`qemu/child` runs its QEMU by `process/group`, and adds what only a QEMU has: the streams of its monitor and its console, and an
+end in the right order, so that the last words of the console are read. With `process/group` you choose between three ends.
+`Killed` needs nothing, and ends the program itself, on Linux only. `Reaped` ends all that it started, on every system, and your
+program calls `group.Reaper` first in its `main`. `Left` is for a program that notices by itself.
 
 ### To hide a secret
 

@@ -119,7 +119,7 @@ type State struct {
 	Speed, Width int // what SetLink was last given
 }
 
-var errState = errors.New("a saved configuration space that does not fit")
+var errState = errors.New("configspace: a saved configuration space that does not fit")
 
 func (s *registers) set16(at int, v, write uint16) {
 	le.PutUint16(s.bytes[at:], v)
@@ -141,11 +141,12 @@ func New(d Description) *Space {
 }
 
 // Describe changes the description of the function. The machine sees the change after the next Reset, PowerCycle or Load.
-// Describe panics for the same descriptions as New.
+// Describe panics for the same descriptions as New, and if the link that SetLink set is above the best of d.
 func (s *Space) Describe(d Description) {
 	d.mustFit()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	d.mustAllow(s.speed, s.width)
 	s.next = d
 }
 
@@ -196,7 +197,7 @@ func (s *Space) Check(from State) error {
 }
 
 func (s *Space) check(from State) error {
-	if from.Speed < 0 || from.Speed > s.next.Speed || from.Width < 0 || from.Width > s.next.Width {
+	if !s.next.allows(from.Speed, from.Width) {
 		return errState
 	}
 	return nil
@@ -394,10 +395,12 @@ func (s *registers) readVPD(address uint16) {
 	le.PutUint16(s.bytes[vpd+2:], address|done)
 }
 
-// SetLink sets the speed and the width at which the link runs. 0 means the best that the function can do.
+// SetLink sets the speed and the width at which the link runs. 0 means the best that the function can do. SetLink panics if one
+// is above the best of the last description, or if no link has the width.
 func (s *Space) SetLink(speed, width int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.next.mustAllow(speed, width)
 	s.speed, s.width = speed, width
 	s.showLink()
 }
@@ -444,7 +447,7 @@ func Errors() (correctable, uncorrectable []string) {
 }
 
 // ErrUnknown is returned by Raise for a name that is not among Errors.
-var ErrUnknown = errors.New("no such PCI Express error")
+var ErrUnknown = errors.New("configspace: no such PCI Express error")
 
 // Raise records an error in the function's registers, as if it had happened on the link. Errors returns the possible names.
 func (s *Space) Raise(name string) error {

@@ -14,6 +14,25 @@ import (
 	"github.com/sineferro/libhootl/redfish/redfishtest"
 )
 
+func TestIsMember(t *testing.T) {
+	for pointer, want := range map[string]bool{
+		"/Members/0/@odata.id":         true,
+		"/Members/120/@odata.id":       true,
+		"/Members//@odata.id":          false,
+		"/Members/-1/@odata.id":        false,
+		"/Members/first/@odata.id":     false,
+		"/Members/0/Links/@odata.id":   false,
+		"/Members/0":                   false,
+		"/Members@odata.nextLink":      false,
+		"/Links/Members/0/@odata.id":   false,
+		"/Links/ManagedBy/0/@odata.id": false,
+	} {
+		if got := redfish.IsMember(pointer); got != want {
+			t.Errorf("IsMember(%q) = %t", pointer, got)
+		}
+	}
+}
+
 func TestLinks(t *testing.T) {
 	t.Run("every kind of link, in order", func(t *testing.T) {
 		body := `{

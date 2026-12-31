@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/libhootl/net/rmcp/rmcptest"
 )
@@ -42,7 +43,7 @@ type peer struct {
 	records   []byte // of its cipher suites
 
 	hand   rmcp.Handshake
-	level  rmcp.Privilege
+	level  ipmi.Privilege
 	cipher rmcp.Cipher
 	window rmcp.Window
 	sent   uint32
@@ -254,7 +255,7 @@ func (p *peer) sets(d rmcp.Packet) []byte {
 		if p.cipher, err = p.hand.Cipher(p.user, p.bmc); err != nil {
 			p.t.Error(err)
 		}
-		p.window, p.sent, p.level = rmcp.Window{}, 0, rmcp.PrivilegeUser
+		p.window, p.sent, p.level = rmcp.Window{}, 0, ipmi.PrivilegeUser
 		return p.packet(rmcp.PayloadRAKP4, rsp)
 	}
 	return nil
@@ -272,13 +273,13 @@ func (p *peer) runs(payload []byte) []byte {
 		rsp.Completion, rsp.Data = 0xc1, m.Data
 	case m.Command == getDevice:
 		rsp.Data = []byte{0x2a}
-	case m.Command == getAuthCap && bytes.Equal(m.Data, []byte{0x8e, byte(rmcp.PrivilegeOperator)}):
+	case m.Command == getAuthCap && bytes.Equal(m.Data, []byte{0x8e, byte(ipmi.PrivilegeOperator)}):
 		rsp.Data = capabilities
 	case m.Command == getSuites && len(m.Data) == 3 && m.Data[0] == 0x0e && m.Data[1] == 0 && m.Data[2]&0xc0 == 0x80:
 		rest := p.records[min(16*int(m.Data[2]&0x3f), len(p.records)):]
 		rsp.Data = append([]byte{1}, rest[:min(16, len(rest))]...)
 	case m.Command == setLevel && len(m.Data) == 1:
-		if level := rmcp.Privilege(m.Data[0]); level > p.hand.Role.Privilege() {
+		if level := ipmi.Privilege(m.Data[0]); level > p.hand.Role.Privilege() {
 			rsp.Completion = 0x81
 		} else if level != 0 {
 			p.level = level

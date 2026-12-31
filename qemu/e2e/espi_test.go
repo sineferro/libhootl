@@ -4,7 +4,9 @@ package e2e_test
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -63,6 +65,13 @@ func (c complaint) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
+// serves runs the host, which QEMU must give no reason to complain. The end of the test may come within a message.
+func serves(t *testing.T, host *espi.Host, conn net.Conn) {
+	if err := host.Serve(conn); errors.Is(err, espi.ErrFrame) || errors.Is(err, espi.ErrVersion) {
+		t.Errorf("the host ends with %v", err)
+	}
+}
+
 func onESPI(t *testing.T, cfg espi.Config) *espiFirmware {
 	t.Helper()
 	path := socket(t)
@@ -77,7 +86,7 @@ func onESPI(t *testing.T, cfg espi.Config) *espiFirmware {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		f.host.Serve(conn)
+		serves(t, f.host, conn)
 	}()
 	t.Cleanup(func() { conn.Close(); <-served })
 	return f
@@ -127,7 +136,16 @@ func TestWiresOfTheComputer(t *testing.T) {
 	if moved := f.read32(espiWireMoved); moved != 0 {
 		t.Errorf("a reset moved the wires %#x too", moved)
 	}
-	f.host.Set(espi.Computer{Power: espi.Off, Resets: 1})
+	f.host.Set(espi.Computer{Power: espi.Starting, Resets: 2})
+	f.awaitWires(sleepWires|susWire, warnWire|resetWire)
+	settle("held in reset")
+	if moved := f.read32(espiWireMoved); moved != 0 {
+		t.Errorf("a reset that holds moved the wires %#x too", moved)
+	}
+	f.host.Set(espi.Computer{Power: espi.On, Resets: 2})
+	f.awaitWires(up, resetWire)
+	settle("out of it")
+	f.host.Set(espi.Computer{Power: espi.Off, Resets: 2})
 	f.awaitWires(0, up|warnWire)
 	settle("off")
 	if got := f.host.Readied(); len(got) != 4 {
@@ -254,7 +272,7 @@ func TestChipsetComesBack(t *testing.T) {
 		served := make(chan struct{})
 		go func() {
 			defer close(served)
-			host.Serve(conn)
+			serves(t, host, conn)
 		}()
 		want := uint32(0)
 		if c.Power == espi.On {

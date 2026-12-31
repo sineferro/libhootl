@@ -19,6 +19,8 @@ A pull request is complete: it includes the tests for what it changes, and CI pa
 - **Traps.** Where the obvious way does not work, say so in the [implementation notes](docs/implementation-notes.md), so that
   nobody has to find out again.
 - **Time.** Code that waits takes a `clock.Clock`. Tests wait on events, never on time.
+- **Errors.** An error that is told with the file, address, line or setting that it is about names no package. Any other begins
+  with its package, as `clock: the time is up`.
 - **What is left out.** A nil logger logs nothing, and a nil clock is the real one. `Serve` closes the listener or connection that
   it was given, and its documentation says so.
 - **Real data stays out.** Captures of real machines hold names, addresses, serials and secrets. Say of a value where it is, its
@@ -34,16 +36,30 @@ A pull request is complete: it includes the tests for what it changes, and CI pa
 ## Checks
 
 ```
-make check          # lint, other systems, tests, race
+make check          # all that CI runs but make e2e: lint, other systems, tests, race
 make e2e            # against a real QEMU and ipmitool
 ```
+
+`make check` runs every test again, and says at its end what CI runs besides. Its `make test-action` needs `node`, and does
+nothing on a system other than Linux. A test looks at every workflow, but for those that
+`repository_test.go` leaves out with a reason. It fails if one runs something that `make check` does not, and `repository_test.go`
+gives no reason for that either.
+
+`ci.yml` runs on every pull request and on every push to `main`. Its last job, `ci`, passes only if every other did, and is
+the one that branch protection requires. The name of each other begins with its group:
+
+- `lint`: `make lint cross`
+- `unit / tests`: `make test test-clock`
+- `unit / race`: `make race`
+- `functional / e2e, release (amd64)`: `make e2e test-action`, and the action itself
+- `functional / release (arm64)`: `make test-action`, and the action itself
 
 `make fuzz` runs each fuzz target for a while. Run those whose code you changed.
 
 A test is beside the code it tests. Those in a folder `e2e` use what the packages export against programs that others wrote,
 and skip where there is none; under `make e2e`, as in CI, that is a failure. `LIBHOOTL_QEMU` names the directory of the
 `qemu-system-*` programs, and `LIBHOOTL_IPMITOOL` an `ipmitool` that is not in the `PATH`. Some of the devices are in no
-release of QEMU yet: [e2e.yml](.github/workflows/e2e.yml) has the build that CI uses. The tests need no firmware and no
+release of QEMU yet: [ci.yml](.github/workflows/ci.yml) has the build that CI uses. The tests need no firmware and no
 privileges.
 
 ## Releases
@@ -51,7 +67,7 @@ privileges.
 Go fetches a library by its tag, and Go's module proxy keeps what it has fetched for good. So a pushed tag is the release, and
 nothing can take it back.
 
-1. Push `main`, and wait until all its workflows have passed.
+1. Push `main`, and wait until its workflow `ci` has passed.
 2. Run `make release-check VERSION=vX.Y.Z` on that commit. It pushes nothing.
 3. Make the tag, and push that one tag by its name: `git push origin refs/tags/vX.Y.Z`. Never use `git push --tags`, which
    publishes every tag that you have.

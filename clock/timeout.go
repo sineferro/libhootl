@@ -3,13 +3,14 @@
 package clock
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"sync"
 	"time"
 )
 
-// WithTimeout is like context.WithTimeout, but measures d on the clock c. When the time is up, ctx.Err() is
+// WithTimeout is like context.WithTimeout, but measures d on the clock c, nil for the real one. When the time is up, ctx.Err() is
 // context.DeadlineExceeded, also for the contexts made from ctx.
 //
 // ctx.Deadline() does not tell the end of d, because other code would compare it with the wall clock.
@@ -29,7 +30,7 @@ func WithTimeout(parent context.Context, c Clock, d time.Duration) (ctx context.
 		end(errTimeUp)
 		return t, func() {}
 	}
-	timer := c.AfterFunc(d, func() { end(errTimeUp) })
+	timer := cmp.Or(c, Real()).AfterFunc(d, func() { end(errTimeUp) })
 	context.AfterFunc(inner, func() { timer.Stop() }) // a parent may end long before cancel is called
 	return t, func() {
 		timer.Stop()

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 )
 
@@ -42,7 +43,7 @@ func (s *Session) Activate(ctx context.Context) (*SOL, error) {
 	p := &SOL{s: s}
 	before := s.c.sol[s.console]
 	s.c.sol[s.console] = p
-	m, err := s.Command(ctx, netFnApp, activatePayload, append(solPayload, protected, 0, 0, 0)...)
+	m, err := s.Command(ctx, ipmi.NetFnApp, activatePayload, append(solPayload, protected, 0, 0, 0)...)
 	if err == nil && (len(m.Data) != 12 || m.Data[0]&1 != 0) {
 		err = ErrAnswer
 	}
@@ -59,7 +60,7 @@ func (s *Session) Activate(ctx context.Context) (*SOL, error) {
 
 // Deactivate asks the server to end serial over LAN.
 func (p *SOL) Deactivate(ctx context.Context) error {
-	_, err := p.s.Command(ctx, netFnApp, deactivatePayload, append(solPayload, 0, 0, 0, 0)...)
+	_, err := p.s.Command(ctx, ipmi.NetFnApp, deactivatePayload, append(solPayload, 0, 0, 0, 0)...)
 	return err
 }
 

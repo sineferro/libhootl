@@ -19,10 +19,11 @@ import (
 	"github.com/sineferro/libhootl/api/endpoint"
 	"github.com/sineferro/libhootl/api/eventlog"
 	"github.com/sineferro/libhootl/api/operator"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
-	"github.com/sineferro/libhootl/cli/yamlfile"
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/clock/duration"
+	"github.com/sineferro/libhootl/files/yamlfile"
 )
 
 var stamped string // set by: go build -ldflags "-X main.stamped=v1.2.3"
@@ -56,7 +57,7 @@ func serve() *cobra.Command {
 			var f file
 			head := yamlfile.Head{Version: "lamp/v1", Kind: "House"}
 			if err := yamlfile.ReadFile(args[0], 1<<20, head, errFile, &f); err != nil {
-				return program.Usage.Of(err)
+				return exitcode.Usage.Of(err)
 			}
 			log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
 			at.Log = log
@@ -67,7 +68,7 @@ func serve() *cobra.Command {
 			defer server.Close()
 			h, err := open(clock.Real(), f, state, log)
 			if err != nil {
-				return program.Usage.Of(err)
+				return exitcode.Usage.Of(err)
 			}
 			handler := api(h).Handler(server.Tokens())
 			// The one line that tells whoever started the program that it serves, and where.
@@ -80,7 +81,7 @@ func serve() *cobra.Command {
 	c.Flags().StringVar(&at.Address, "listen", "127.0.0.1:0", "where the API is, as `IP:PORT` or unix:/path")
 	c.Flags().StringVar(&at.TokenFile, "token-file", "", "the `file` of the API's token, made if it is not there")
 	c.Flags().StringVar(&state, "state", "", "the `file` that keeps the lamps for the next run")
-	return program.Exits(c, program.Exit{Code: program.Refused, Text: "other users can read the file of the token"})
+	return program.Exits(c, program.Exit{Code: exitcode.Refused, Text: "other users can read the file of the token"})
 }
 
 func api(h *house) *operator.API {

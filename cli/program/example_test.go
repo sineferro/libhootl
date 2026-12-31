@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 )
 
@@ -18,7 +19,7 @@ func Example() {
 		Short: "Greet somebody",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) != 1 {
-				return program.Usagef("it takes one name, not %d", len(args))
+				return exitcode.Usagef("it takes one name, not %d", len(args))
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "hello,", args[0])
 			return nil

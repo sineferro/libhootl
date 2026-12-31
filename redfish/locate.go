@@ -3,7 +3,7 @@
 package redfish
 
 import (
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 )
 
 // Address names one value in a body, in one of two ways:

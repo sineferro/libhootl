@@ -36,11 +36,11 @@ const (
 	maxPayload         = maxFlash
 )
 
-// errWrong means that a message breaks the protocol. It ends the connection.
-var errWrong = errors.New("espi: a message that the protocol does not allow")
+// ErrFrame means that the emulator sent a message that breaks the protocol. Serve can be called with another connection.
+var ErrFrame = errors.New("espi: a message that the protocol does not allow")
 
-// errVersion means that the emulator uses another version of the protocol. It ends the connection too.
-var errVersion = errors.New("espi: another version of the protocol")
+// ErrVersion means that the emulator uses another version of the protocol, so that nothing is on the firmware's eSPI bus.
+var ErrVersion = errors.New("espi: another version of the protocol")
 
 // frame is one message: its type and its payload.
 type frame struct {
@@ -54,7 +54,8 @@ func (f frame) append(b []byte) []byte {
 	return append(b, f.body...)
 }
 
-// readFrame reads the next message. It checks the size against the type before it reads the body.
+// readFrame reads the next message. It checks the size against the type before it reads the body. The error is io.EOF only if the
+// stream ends before a message.
 func readFrame(r io.Reader) (frame, error) {
 	var h [headerSize]byte
 	if _, err := io.ReadFull(r, h[:]); err != nil {
@@ -62,10 +63,12 @@ func readFrame(r io.Reader) (frame, error) {
 	}
 	n := int(binary.LittleEndian.Uint16(h[2:]))
 	if h[1] != 0 || !sized(h[0], n) {
-		return frame{}, errWrong
+		return frame{}, ErrFrame
 	}
 	f := frame{h[0], make([]byte, n)}
-	if _, err := io.ReadFull(r, f.body); err != nil {
+	if _, err := io.ReadFull(r, f.body); err == io.EOF {
+		return frame{}, io.ErrUnexpectedEOF // as the end is within the message
+	} else if err != nil {
 		return frame{}, err
 	}
 	return f, nil
@@ -110,9 +113,9 @@ func (h hello) frame() frame {
 func parseHello(b []byte) (hello, error) {
 	switch {
 	case binary.LittleEndian.Uint32(b) != version:
-		return hello{}, errVersion
+		return hello{}, ErrVersion
 	case len(b) != helloSize:
-		return hello{}, errWrong
+		return hello{}, ErrFrame
 	}
 	h := hello{version: binary.LittleEndian.Uint32(b), id: binary.LittleEndian.Uint64(b[4:]),
 		knows: binary.LittleEndian.Uint64(b[12:])}
@@ -120,7 +123,7 @@ func parseHello(b []byte) (hello, error) {
 		h.taken[i] = binary.LittleEndian.Uint32(b[20+4*i:])
 	}
 	if h.id == 0 {
-		return hello{}, errWrong
+		return hello{}, ErrFrame
 	}
 	return h, nil
 }

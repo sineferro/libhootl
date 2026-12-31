@@ -24,7 +24,7 @@ $ curl -H "Authorization: Bearer $(cat /tmp/lamp.token)" http://127.0.0.1:40613/
 
 [main.go](../../examples/lamp/main.go) makes its commands with Cobra and gives them to `program.New`. `program.Main` runs them. It
 ends the context of a command at a signal, and gives each error an exit code. An error without one is 5, an internal error. So the
-command says which errors are the user's: `program.Usage.Of(err)` makes one a 2.
+command says which errors are the user's: `exitcode.Usage.Of(err)` makes one a 2.
 
 `program.NoneEmpty` refuses an option that is given but empty. A script that writes `--state "$STATE"` and has not set the
 variable would otherwise lose its state without a word.
@@ -86,4 +86,5 @@ the first. [Tests of code that waits](tests.md) says more.
 - Tokens that may only read: `Config.ReadOnly` of `operator`, `ReadTokenFile` of `endpoint`, and `Call.Readers` of each call that
   is open to them.
 - The document of the API and the help of the commands as pages: `testing/reference` keeps them equal to the code.
-- Other programs that it starts and ends: `process/group`.
+- Other programs that it starts and ends: `process/group`. If they have to end with yours on every system, call `group.Reaper`
+  first in `main`.

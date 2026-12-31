@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sineferro/libhootl/net/listen"
 	"github.com/sineferro/libhootl/net/unixsocket"
@@ -117,13 +118,47 @@ func TestRefused(t *testing.T) {
 	}
 }
 
-func reaches(network, host string, l net.Listener) bool {
+// reaches says whether l itself answers at the host, and not another program that has the port there.
+func reaches(t *testing.T, network, host string, l net.Listener) bool {
+	t.Helper()
 	_, port, _ := net.SplitHostPort(l.Addr().String())
 	c, err := net.Dial(network, net.JoinHostPort(host, port))
-	if err == nil {
-		c.Close()
+	if err != nil {
+		return false
 	}
-	return err == nil
+	defer c.Close()
+	// The wait is long for a busy computer, and is over at once unless another program answered.
+	if err := l.(*net.TCPListener).SetDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		got, err := l.Accept()
+		if err != nil {
+			return false
+		}
+		got.Close()
+		if got.RemoteAddr().String() == c.LocalAddr().String() {
+			return true
+		}
+	}
+}
+
+// Another program may have the port of l at the address of the other family.
+func TestReachesNoOther(t *testing.T) {
+	l, err := listen.At("[::1]:0", false)
+	if err != nil {
+		t.Skipf("there is no IPv6: %v", err)
+	}
+	defer l.Close()
+	_, port, _ := net.SplitHostPort(l.Addr().String())
+	other, err := net.Listen("tcp4", "127.0.0.1:"+port)
+	if err != nil {
+		t.Skipf("another program has the port: %v", err)
+	}
+	defer other.Close()
+	if reaches(t, "tcp4", "127.0.0.1", l) || !reaches(t, "tcp6", "::1", l) {
+		t.Error("the listener of another is taken for its own")
+	}
 }
 
 func TestAt(t *testing.T) {
@@ -159,7 +194,7 @@ func TestAt(t *testing.T) {
 		if host, port, _ := strings.Cut(at, c.at+":"); host != "" || port == "" || port == "0" {
 			t.Errorf("%s is at %s, want %s and a port", c.address, at, c.at)
 		}
-		if v4, v6 := reaches("tcp4", "127.0.0.1", l), reaches("tcp6", "::1", l); v4 != c.v4 || v6 != c.v6 {
+		if v4, v6 := reaches(t, "tcp4", "127.0.0.1", l), reaches(t, "tcp6", "::1", l); v4 != c.v4 || v6 != c.v6 {
 			t.Errorf("%s is reached by IPv4: %v, by IPv6: %v; want %v, %v", c.address, v4, v6, c.v4, c.v6)
 		}
 		if again, err := listen.At(at, c.public); err == nil || errors.Is(err, listen.ErrAddress) ||

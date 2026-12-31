@@ -101,9 +101,7 @@ func (c *Controller) taken(ctx context.Context, op, v byte) (bool, error) {
 }
 
 func (c *Controller) step(ctx context.Context, op, v byte) (byte, error) {
-	if c.Clock == nil {
-		c.Clock = clock.Real()
-	}
+	c.Clock = cmp.Or(c.Clock, clock.Real())
 	conn := c.conn
 	if conn == nil {
 		return 0, ErrLost

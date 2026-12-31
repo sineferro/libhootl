@@ -30,9 +30,9 @@ var (
 	partSize   = binary.Size(part{})
 	castagnoli = crc32.MakeTable(crc32.Castagnoli)
 
-	errNoMigrator = errors.New("a device that cannot be saved or loaded")
-	errDamaged    = errors.New("a saved function that is damaged")
-	errPart       = errors.New("a saved function of another version")
+	errNoMigrator = errors.New("vfiouser: a device that cannot be saved or loaded")
+	errDamaged    = errors.New("vfiouser: a saved function that is damaged")
+	errPart       = errors.New("vfiouser: a saved function of another version")
 )
 
 func (f *Function) save() part {
@@ -68,7 +68,7 @@ func (f *Function) Snapshot() ([]byte, error) {
 // Restore replaces the state of the function and of its device with one that Snapshot returned. The device must be a Migrator,
 // and Stop must have been called.
 //
-// Restore returns an error if the state is damaged or of another version, or if its link is faster or wider than the best link of
+// Restore returns an error if the state is damaged or of another version, or if its link is one that SetLink does not take for
 // the description. In these cases nothing has changed, and the device was not asked. Restore also returns the error of the
 // device's Load.
 func (f *Function) Restore(b []byte) error {

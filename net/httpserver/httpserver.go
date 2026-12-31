@@ -20,8 +20,6 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/net/netutil"
-
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/net/listen"
 )
@@ -76,7 +74,7 @@ type Config struct {
 func Serve(ctx context.Context, l net.Listener, c Config) error {
 	defer l.Close()
 	if c.TLS == nil && !c.PlainText && public(l.Addr()) {
-		return fmt.Errorf("httpserver: %s: %w, and there is no TLS", l.Addr(), listen.ErrPublic)
+		return fmt.Errorf("%s: %w, and there is no TLS", l.Addr(), listen.ErrPublic)
 	}
 	calls, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -98,7 +96,7 @@ func Serve(ctx context.Context, l net.Listener, c Config) error {
 	served, failed := make(chan struct{}), false
 	go func() {
 		defer close(served)
-		err = serve(&listener{Listener: netutil.LimitListener(l, most), most: most, log: to})
+		err = serve(newListener(l, most, to))
 	}()
 	select {
 	case <-served:
@@ -159,39 +157,61 @@ func (s *connections) hangUp() {
 	}
 }
 
-// listener counts the open connections, to log when there is no place left.
+// listener accepts a connection only when there is a place for it, and logs when there is none left.
 type listener struct {
 	net.Listener
-	most int
-	log  *slog.Logger
+	log    *slog.Logger
+	places chan struct{} // has one for each open connection, and one for that which Accept waits for
+	closed chan struct{}
+	end    func() // closes closed
 
 	mu   sync.Mutex
 	open int
 	told bool // that it is full, and it has not been half empty since
 }
 
+func newListener(l net.Listener, most int, log *slog.Logger) *listener {
+	closed := make(chan struct{})
+	return &listener{Listener: l, log: log, places: make(chan struct{}, most), closed: closed,
+		end: sync.OnceFunc(func() { close(closed) })}
+}
+
 func (l *listener) Accept() (net.Conn, error) {
+	select {
+	case l.places <- struct{}{}:
+	case <-l.closed:
+		return nil, net.ErrClosed
+	}
 	c, err := l.Listener.Accept()
 	if err != nil {
+		<-l.places
 		return nil, err
 	}
 	l.mu.Lock()
 	l.open++
-	tell := l.open >= l.most && !l.told
+	tell := l.open >= cap(l.places) && !l.told
 	l.told = l.told || tell
 	l.mu.Unlock()
 	if tell {
-		l.log.Warn("the HTTP server has no place left: new clients wait until a connection closes", "connections", l.most)
+		l.log.Warn("the HTTP server has no place left: new clients wait until a connection closes",
+			"connections", cap(l.places))
 	}
 	return &conn{Conn: c, leave: sync.OnceFunc(l.left)}, nil
 }
 
+func (l *listener) Close() error {
+	l.end()
+	return l.Listener.Close()
+}
+
+// left counts the place as free before a waiting client can have it, so that the count is never too high.
 func (l *listener) left() {
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.open--; l.open <= l.most/2 {
+	if l.open--; l.open <= cap(l.places)/2 {
 		l.told = false // at each free place, a busy server would log without end
 	}
+	l.mu.Unlock()
+	<-l.places
 }
 
 // conn ends a write if the client reads nothing for a while. The WriteTimeout of net/http cannot do that: it limits the whole
@@ -205,8 +225,17 @@ type conn struct {
 }
 
 func (c *conn) Close() error {
-	c.leave() // before a waiting client can have the place, so that the count is never too high
+	defer c.leave()
 	return c.Conn.Close()
+}
+
+// CloseWrite is what net/http looks for when it refuses a request that it has not read to its end. The client then reads the
+// refusal and an end, where a connection closed at once is reset.
+func (c *conn) CloseWrite() error {
+	if half, has := c.Conn.(interface{ CloseWrite() error }); has {
+		return half.CloseWrite()
+	}
+	return errors.ErrUnsupported
 }
 
 func (c *conn) SetWriteDeadline(t time.Time) error {

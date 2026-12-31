@@ -1,0 +1,18 @@
+owner: 1
+channel: 2
+lun: 3
+number: 4
+fruLUN: 5
+entity:
+  id: 6
+  instance: 7
+  container: true
+type: 8
+eventType: 9
+direction: 10
+modifierType: 11
+shareCount: 12
+entityIncrements: true
+modifierOffset: 13
+oem: 14
+idString: name

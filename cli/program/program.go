@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Package program is the frame of a command line that is built on Cobra. It gives a program exit codes, help that lists them, the
+// Package program is the frame of a command line that is built on Cobra. It gives a program help that lists its exit codes, the
 // version, shell completion, signal handling, and the pages of its command reference.
 //
 // Build the program with New, and end its main function with Main:
@@ -12,7 +12,6 @@ package program
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -24,62 +23,24 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/sineferro/libhootl/cli/exitcode"
 )
-
-// Code is an exit code. The codes below mean the same in every command. A program's own codes start at 10.
-type Code int
-
-// The codes of every command.
-const (
-	Done        Code = 0
-	Findings    Code = 1 // the command finished, and found a problem in what it examined
-	Usage       Code = 2 // the command line is wrong, or a file or an address that it names
-	Unreachable Code = 3 // a server or a device did not answer
-	Refused     Code = 4 // the command would break a safety rule
-	Internal    Code = 5 // the program itself failed. An error without a code counts as this
-)
-
-type ended struct {
-	code Code
-	error
-}
-
-func (e *ended) Unwrap() error { return e.error }
-
-// Of gives err the code c. An error that already has a code keeps it. Nil stays nil.
-func (c Code) Of(err error) error {
-	if _, has := errors.AsType[*ended](err); has || err == nil {
-		return err
-	}
-	return &ended{c, err}
-}
-
-// Usagef returns an error with the code Usage, for a wrong command line.
-func Usagef(format string, a ...any) error { return Usage.Of(fmt.Errorf(format, a...)) }
-
-// CodeOf returns the code of err: Done for nil, and Internal for an error without a code.
-func CodeOf(err error) Code {
-	if e, has := errors.AsType[*ended](err); has {
-		return e.code
-	} else if err != nil {
-		return Internal
-	}
-	return Done
-}
 
 // Exit is one line of the exit codes in a command's help. Text says when the command ends with Code.
 type Exit struct {
-	Code Code
+	Code exitcode.Code
 	Text string
 }
 
 const exits = "exits" // the annotation that holds the exit codes of a command
 
 // always are the lines that every command's help has. A command may replace the text of a line.
-var always = []Exit{{Done, "done"}, {Usage, "usage error: a bad flag or argument"}, {Internal, "internal error"}}
+var always = []Exit{{exitcode.Done, "done"}, {exitcode.Usage, "usage error: a bad flag or argument"},
+	{exitcode.Internal, "internal error"}}
 
-// Exits adds a list of exit codes to the help of c, and returns c. The codes Done, Usage and Internal are listed even if own
-// lacks them.
+// Exits adds a list of exit codes to the help of c, and returns c. The codes Done, Usage and Internal of package
+// exitcode are listed even if own lacks them.
 func Exits(c *cobra.Command, own ...Exit) *cobra.Command {
 	for _, e := range always {
 		if !slices.ContainsFunc(own, func(o Exit) bool { return o.Code == e.Code }) {
@@ -115,7 +76,7 @@ func New(name, short, long string, commands ...*cobra.Command) *cobra.Command {
 			return printVersion(c, args)
 		}
 		if len(args) > 0 || c.ArgsLenAtDash() >= 0 || c.Flags().Changed("version") {
-			return Usagef("see %s --help", name)
+			return exitcode.Usagef("see %s --help", name)
 		}
 		return c.Help()
 	}
@@ -139,7 +100,7 @@ func New(name, short, long string, commands ...*cobra.Command) *cobra.Command {
 func NoneEmpty(c *cobra.Command, _ []string) (err error) {
 	c.Flags().Visit(func(f *pflag.Flag) {
 		if f.Value.String() == "" && err == nil {
-			err = Usagef("--%s is given and empty", f.Name)
+			err = exitcode.Usagef("--%s is given and empty", f.Name)
 		}
 	})
 	return err
@@ -188,7 +149,7 @@ func Main(root *cobra.Command, stamp string) int {
 func OutliveReaders() { signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE) }
 
 // Run runs the command line args, prints an error to stderr, and returns the exit code. Tests call it in place of Main.
-func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr io.Writer) Code {
+func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr io.Writer) exitcode.Code {
 	began := false
 	for _, c := range All(root) {
 		does := c.RunE
@@ -203,14 +164,14 @@ func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr
 	c, err := root.ExecuteContextC(ctx)
 	switch {
 	case err == nil:
-		return Done
+		return exitcode.Done
 	case !began: // Cobra refused the command line
-		err = Usage.Of(fmt.Errorf("%w\nsee %s --help", err, c.CommandPath()))
-	case CodeOf(err) == Internal:
+		err = exitcode.Usage.Of(fmt.Errorf("%w\nsee %s --help", err, c.CommandPath()))
+	case exitcode.Of(err) == exitcode.Internal:
 		err = fmt.Errorf("internal error: %w", err)
 	}
 	fmt.Fprintf(stderr, "%s: %v\n", c.CommandPath(), err)
-	return CodeOf(err)
+	return exitcode.Of(err)
 }
 
 // helpCommand replaces Cobra's help command, which exits with 0 for a command that does not exist.
@@ -229,7 +190,7 @@ func helpCommand(root *cobra.Command) *cobra.Command {
 		RunE: func(_ *cobra.Command, args []string) error {
 			c, rest, err := root.Find(args)
 			if err != nil || len(rest) > 0 {
-				return Usagef("there is no command %q", strings.Join(args, " "))
+				return exitcode.Usagef("there is no command %q", strings.Join(args, " "))
 			}
 			c.InitDefaultHelpFlag()
 			return c.Help()

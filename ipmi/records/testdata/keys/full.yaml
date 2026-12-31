@@ -1,0 +1,63 @@
+owner: 1
+channel: 2
+lun: 3
+number: 4
+entity:
+  id: 5
+  instance: 6
+  container: true
+initialization:
+  settable: true
+  scanning: true
+  events: true
+  thresholds: true
+  hysteresis: true
+  sensorType: true
+  eventsEnabled: true
+  scanningEnabled: true
+capabilities:
+  ignoreIfAbsent: true
+  autoRearm: true
+  hysteresisSupport: 7
+  thresholdAccess: 8
+  eventControl: 9
+type: 10
+eventType: 11
+assertionMask: 12
+deassertionMask: 13
+readingMask: 14
+units:
+  percentage: true
+  rate: 15
+  relation: 16
+  base: 17
+  modifier: 18
+direction: 19
+positiveHysteresis: 20
+negativeHysteresis: 21
+oem: 22
+idString: name
+format: 23
+linearization: 24
+m: 25
+b: 26
+bExponent: 27
+resultExponent: 28
+tolerance: 29
+accuracy: 30
+accuracyExponent: 31
+nominalSpecified: true
+normalMaximumSpecified: true
+normalMinimumSpecified: true
+nominal: 32
+normalMaximum: 33
+normalMinimum: 34
+maximum: 35
+minimum: 36
+thresholds:
+  lowerNonCritical: 37
+  lowerCritical: 38
+  lowerNonRecoverable: 39
+  upperNonCritical: 40
+  upperCritical: 41
+  upperNonRecoverable: 42

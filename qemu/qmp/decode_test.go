@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/libhootl/files/jsonwalk"
+	"github.com/sineferro/libhootl/encoding/jsonwalk"
 )
 
 // lines are the messages the decoder is held to, as the monitor writes them.

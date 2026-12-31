@@ -1,5 +1,9 @@
 # A code owner reviews what decides what is run and released, the licence, and the data of DMTF with its licence.
 /.github/ @cammoraton
+/actions/ @cammoraton
+/scripts/ @cammoraton
+/cmd/release/ @cammoraton
+/internal/release/ @cammoraton
 /Makefile @cammoraton
 /go.mod @cammoraton
 /go.sum @cammoraton

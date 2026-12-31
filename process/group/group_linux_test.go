@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -112,6 +113,27 @@ func TestItOutlivesTheThreadOfStart(t *testing.T) {
 	if err := wait(t, g); err != nil {
 		t.Errorf("it ends with %v", err)
 	}
+}
+
+// Go rarely moves the goroutine between the start and the wait, and the program then ends with a thread that was idle. As that
+// cannot be made to happen, the test asks Go whether it could.
+func TestItKeepsItsThread(t *testing.T) {
+	g := start(t, exec.Command("sleep", "1000"), nil, group.Killed)
+	buf := make([]byte, 1<<20)
+	found := false
+	for of := range strings.SplitSeq(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+		if state, _, _ := strings.Cut(of, "\n"); strings.Contains(of, "group.(*Group).run(") {
+			found = true
+			if !strings.Contains(state, "locked to thread") {
+				t.Errorf("the goroutine that started the program may move: %s", state)
+			}
+		}
+	}
+	if !found {
+		t.Error("no goroutine waits for the program")
+	}
+	g.Kill()
+	_ = wait(t, g)
 }
 
 // A new group that gets the ID of one that has ended is not killed. The test runs in a PID namespace of its own, where it can

@@ -14,17 +14,30 @@ type closes struct {
 
 func (c closes) Close() error { c.f(); return nil }
 
-// If the connection were closed first, a waiting client could have its place before it is counted as free. The count would be too
-// high for a moment, and the log could say that the server is full although it is not.
-func TestPlaceIsCountedFreeBeforeItIs(t *testing.T) {
-	counted := false
-	c := &conn{leave: func() { counted = true }, Conn: closes{f: func() {
-		if !counted {
-			t.Error("the connection closes before its place is counted as free")
+// A client that waits for the place is accepted only once the connection is closed, and the place is counted as free by then.
+// Otherwise more connections than Clients would be open for a moment, or the log would say that the server is full although it is
+// not.
+func TestPlaceIsFreeLast(t *testing.T) {
+	l := newListener(nil, 1, nil)
+	l.places <- struct{}{}
+	l.open = 1
+	l.mu.Lock() // so that the count waits
+	closed := make(chan struct{})
+	c := &conn{leave: l.left, Conn: closes{f: func() {
+		if len(l.places) != 1 {
+			t.Error("the place is free before the connection is closed")
 		}
+		close(closed)
 	}}}
-	c.Close()
-	if !counted {
-		t.Error("the place is not counted as free")
+	done := make(chan struct{})
+	go func() { defer close(done); c.Close() }()
+	<-closed
+	if len(l.places) != 1 {
+		t.Error("the place is free before it is counted so")
+	}
+	l.mu.Unlock()
+	<-done
+	if l.open != 0 || len(l.places) != 0 {
+		t.Errorf("%d are open and %d places taken", l.open, len(l.places))
 	}
 }

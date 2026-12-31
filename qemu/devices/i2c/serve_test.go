@@ -276,7 +276,7 @@ func TestParts(t *testing.T) {
 
 // Every part answers from the start, and SetSilent stops and starts it without changing what it holds.
 func TestSetSilent(t *testing.T) {
-	watch, _ := NewClock("nct3018y", func() time.Time { return chipStart }, nil)
+	watch, _ := NewRTC("nct3018y", func() time.Time { return chipStart }, nil)
 	power, _ := NewPMBus("mp5990", 0, partAddress)
 	for name, c := range map[string]struct {
 		part interface {
@@ -386,7 +386,7 @@ func FuzzServe(f *testing.F) {
 		e.Set(image)
 		s := NewSensor()
 		s.Set(21.5)
-		chip, _ := NewClock("nct3018y", func() time.Time { return chipStart }, func(time.Time) {})
+		chip, _ := NewRTC("nct3018y", func() time.Time { return chipStart }, func(time.Time) {})
 		for _, d := range []Device{s, e, NewRegisters(), NewSensor(), chip} {
 			out, err := play(t, d, in)
 			want := 0

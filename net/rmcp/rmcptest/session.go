@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/libhootl/net/rmcp"
 )
 
@@ -228,19 +229,19 @@ func (s *Session) Command(ctx context.Context, netFn, command uint8, data ...byt
 
 // SetPrivilege asks the server for a privilege level, and returns the level that the session has afterwards. Level zero changes
 // nothing.
-func (s *Session) SetPrivilege(ctx context.Context, level rmcp.Privilege) (rmcp.Privilege, error) {
-	m, err := s.Command(ctx, netFnApp, setSessionPrivilegeLevel, byte(level))
+func (s *Session) SetPrivilege(ctx context.Context, level ipmi.Privilege) (ipmi.Privilege, error) {
+	m, err := s.Command(ctx, ipmi.NetFnApp, ipmi.CommandSetPrivilege, byte(level))
 	if err != nil {
 		return 0, err
 	}
 	if len(m.Data) != 1 {
 		return 0, ErrAnswer
 	}
-	return rmcp.Privilege(m.Data[0]), nil
+	return ipmi.Privilege(m.Data[0]), nil
 }
 
 // Close asks the server to close the session.
 func (s *Session) Close(ctx context.Context) error {
-	_, err := s.Command(ctx, netFnApp, closeSession, binary.LittleEndian.AppendUint32(nil, s.ID)...)
+	_, err := s.Command(ctx, ipmi.NetFnApp, ipmi.CommandCloseSession, binary.LittleEndian.AppendUint32(nil, s.ID)...)
 	return err
 }

@@ -31,7 +31,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/api/operator"
-	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/files/reread"
 	"github.com/sineferro/libhootl/files/secret"
 	"github.com/sineferro/libhootl/net/httpserver"
@@ -92,8 +92,8 @@ type access struct {
 // If neither TokenFile nor Token is given, Open makes a token for this run. It does so only for an address that no other computer
 // can reach: for any other, the user has to choose the token.
 //
-// The errors have the exit codes of package program: Refused for a file that other users can read, and Usage for all others. They
-// wrap the errors of listen, secret, tlsfiles and unixsocket. An Open that fails leaves no new token file behind, unless the
+// The errors have the exit codes of package exitcode: Refused for a file that other users can read, and Usage for all others.
+// They wrap the errors of listen, secret, tlsfiles and unixsocket. An Open that fails leaves no new token file behind, unless the
 // tokens that may only read are what is wrong.
 func Open(c Config) (*Server, error) {
 	a := &access{config: c}
@@ -288,9 +288,9 @@ func coded(err error) error {
 	if err == nil {
 		return nil
 	}
-	code := program.Usage
+	code := exitcode.Usage
 	if errors.Is(err, secret.ErrOpen) {
-		code = program.Refused
+		code = exitcode.Refused
 	}
 	return code.Of(fmt.Errorf("the operator API: %w", err))
 }

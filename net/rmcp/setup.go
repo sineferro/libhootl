@@ -7,6 +7,8 @@ import (
 	"encoding/binary"
 	"slices"
 	"strings"
+
+	"github.com/sineferro/libhootl/ipmi"
 )
 
 // Status is the status code in a message of a session setup.
@@ -40,7 +42,7 @@ const (
 type Role uint8
 
 // Privilege returns the privilege level asked for.
-func (r Role) Privilege() Privilege { return Privilege(r & 0x0f) }
+func (r Role) Privilege() ipmi.Privilege { return ipmi.Privilege(r & 0x0f) }
 
 // NameOnly reports whether the managed system is to look up the user by name alone. Otherwise it looks for a user with this
 // name and this privilege level.
@@ -48,8 +50,9 @@ func (r Role) NameOnly() bool { return r&0x10 != 0 }
 
 // OpenRequest is the RMCP+ Open Session Request, the first message of a session setup.
 type OpenRequest struct {
-	Tag       uint8
-	Privilege Privilege
+	Tag uint8
+	// Privilege may be zero, which asks for the highest level that the proposed algorithms allow.
+	Privilege ipmi.Privilege
 	ConsoleID uint32
 	// The algorithms that the console proposes, by kind. If a kind has none, the managed system chooses.
 	Authentication  []Authentication
@@ -62,7 +65,7 @@ func ParseOpenRequest(b []byte) (OpenRequest, error) {
 	if len(b) < 8 {
 		return OpenRequest{}, malformed("short request")
 	}
-	m := OpenRequest{Tag: b[0], Privilege: Privilege(b[1] & 0x0f), ConsoleID: binary.LittleEndian.Uint32(b[4:])}
+	m := OpenRequest{Tag: b[0], Privilege: ipmi.Privilege(b[1] & 0x0f), ConsoleID: binary.LittleEndian.Uint32(b[4:])}
 	rest := b[8:]
 	var err error
 	if m.Authentication, rest, err = parseProposals[Authentication](rest, payloadAuthentication); err != nil {
@@ -149,7 +152,7 @@ func (m OpenRequest) MarshalBinary() ([]byte, error) {
 type OpenResponse struct {
 	Tag                 uint8
 	Status              Status
-	Privilege           Privilege
+	Privilege           ipmi.Privilege
 	ConsoleID, SystemID uint32
 	Authentication      Authentication
 	Integrity           Integrity
@@ -171,7 +174,7 @@ func ParseOpenResponse(b []byte) (OpenResponse, error) {
 		b[15] != algoRecord || b[23] != algoRecord || b[31] != algoRecord {
 		return OpenResponse{}, malformed("response algorithms")
 	}
-	m.Privilege, m.SystemID = Privilege(b[2]&0x0f), binary.LittleEndian.Uint32(b[8:])
+	m.Privilege, m.SystemID = ipmi.Privilege(b[2]&0x0f), binary.LittleEndian.Uint32(b[8:])
 	if m.SystemID == 0 {
 		return OpenResponse{}, malformed("null session id")
 	}

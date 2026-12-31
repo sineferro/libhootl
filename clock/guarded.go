@@ -3,12 +3,14 @@
 package clock
 
 import (
+	"cmp"
 	"time"
 )
 
-// Guarded returns a clock like base that runs the function of each timer through guard. guard must call the function that it is
-// given once. It may recover from a panic there, which would otherwise end the process.
-func Guarded(base Clock, guard func(f func())) Clock { return guarded{base, guard} }
+// Guarded returns a clock like base that runs the function of each timer through guard. A nil base is the real
+// clock. guard must call the function that it is given once. It may recover from a panic there, which would otherwise end the
+// process.
+func Guarded(base Clock, guard func(f func())) Clock { return guarded{cmp.Or(base, Real()), guard} }
 
 type guarded struct {
 	Clock

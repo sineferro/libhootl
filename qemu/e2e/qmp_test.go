@@ -105,14 +105,15 @@ func TestLongAnswer(t *testing.T) {
 func TestMachineDiesUnderItsMonitor(t *testing.T) {
 	m, events := watched(t)
 	// Stopped, it takes the command and does not answer it.
-	if err := m.cmd.Process.Signal(syscall.SIGSTOP); err != nil {
+	if err := syscall.Kill(m.proc.Pid, syscall.SIGSTOP); err != nil {
 		t.Fatal(err)
 	}
 	asked := make(chan error, 1)
 	go func() { asked <- m.Run(t.Context(), "query-status", nil) }()
-	if err := m.cmd.Process.Kill(); err != nil {
+	if err := syscall.Kill(m.proc.Pid, syscall.SIGKILL); err != nil {
 		t.Fatal(err)
 	}
+	<-m.proc.Done()
 	if err := <-asked; !errors.Is(err, qmp.ErrBroken) {
 		t.Errorf("the command under way ends with %v", err)
 	}

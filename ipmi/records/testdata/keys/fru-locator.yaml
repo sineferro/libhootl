@@ -1,0 +1,14 @@
+accessAddress: 1
+device: 2
+logical: true
+lun: 3
+bus: 4
+channel: 5
+deviceType: 6
+deviceTypeModifier: 7
+entity:
+  id: 8
+  instance: 9
+  container: true
+oem: 10
+idString: name

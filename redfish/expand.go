@@ -7,7 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 )
 
 // ErrExpandLimit means that an $expand would pass the limits that the caller gave.

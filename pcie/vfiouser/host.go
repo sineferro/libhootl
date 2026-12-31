@@ -12,9 +12,9 @@ import (
 )
 
 // ErrNotMapped is returned for an address at which the machine shares no memory, or shares it only for reading.
-var ErrNotMapped = errors.New("not in the machine's shared memory")
+var ErrNotMapped = errors.New("vfiouser: not in the machine's shared memory")
 
-var errGone = errors.New("a page of the machine's memory cannot be had")
+var errGone = errors.New("vfiouser: a page of the machine's memory cannot be had")
 
 type mapping struct {
 	address, size uint64

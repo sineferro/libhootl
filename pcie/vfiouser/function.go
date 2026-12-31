@@ -265,7 +265,8 @@ func (f *Function) FallOff() {
 // Off returns whether the function fell off the bus.
 func (f *Function) Off() bool { return f.off.Load() }
 
-// SetLink sets the speed and the width at which the link runs. 0 means the best that the function can do.
+// SetLink sets the speed and the width at which the link runs. 0 means the best that the function can do. SetLink panics if one
+// is above the best link of the description, or if no link has the width.
 func (f *Function) SetLink(speed, width int) { f.space.SetLink(speed, width) }
 
 // Link returns what SetLink was last given.

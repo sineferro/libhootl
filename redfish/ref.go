@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 )
 
 // Ref is what a link refers to. Two links to the same thing have the same Key.

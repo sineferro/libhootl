@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"reflect"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -21,6 +20,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/sineferro/libhootl/cli/exitcode"
 )
 
 func testProgram(err error) *cobra.Command {
@@ -35,16 +36,17 @@ func testProgram(err error) *cobra.Command {
 		&cobra.Command{Use: "knock", Short: "Knock", Run: func(c *cobra.Command, _ []string) { c.Println("knocked") }},
 		&cobra.Command{Use: "paint", Short: "Nothing yet"})
 	return New("house", "Do a house", "Do a house, room by room.", doors,
-		Exits(paint, Exit{10, "it is wet"}, Exit{Done, "it is dry"}))
+		Exits(paint, Exit{10, "it is wet"}, Exit{exitcode.Done, "it is dry"}))
 }
 
 func TestNoneEmpty(t *testing.T) {
-	for args, want := range map[string]Code{"paint wall --colour=": Usage, "paint wall --colour red": Done, "doors shut": Done} {
+	for args, want := range map[string]exitcode.Code{"paint wall --colour=": exitcode.Usage,
+		"paint wall --colour red": exitcode.Done, "doors shut": exitcode.Done} {
 		root := testProgram(nil)
 		root.PersistentPreRunE = NoneEmpty
 		var stderr strings.Builder
 		if got := Run(t.Context(), root, strings.Fields(args), io.Discard, &stderr); got != want ||
-			(want == Usage) != strings.Contains(stderr.String(), "--colour is given and empty") {
+			(want == exitcode.Usage) != strings.Contains(stderr.String(), "--colour is given and empty") {
 			t.Errorf("%s ends with %d and says %q, want %d", args, got, stderr.String(), want)
 		}
 	}
@@ -55,15 +57,15 @@ func TestRun(t *testing.T) {
 	for _, c := range []struct {
 		args           string
 		err            error
-		code           Code
+		code           exitcode.Code
 		stdout, stderr string // what the first begins with, and all of the second
 	}{
 		{paint, nil, 0, "painted\n", ""},
-		{paint, Code(10).Of(errors.New("wet")), 10, "painted\n", "house paint: wet\n"},
-		{paint, fmt.Errorf("the wall: %w", Refused.Of(errors.New("no"))), 4, "painted\n", "house paint: the wall: no\n"},
-		{paint, Usage.Of(Findings.Of(errors.New("cracks"))), 1, "painted\n", "house paint: cracks\n"},
+		{paint, exitcode.Code(10).Of(errors.New("wet")), 10, "painted\n", "house paint: wet\n"},
+		{paint, fmt.Errorf("the wall: %w", exitcode.Refused.Of(errors.New("no"))), 4, "painted\n", "house paint: the wall: no\n"},
+		{paint, exitcode.Usage.Of(exitcode.Findings.Of(errors.New("cracks"))), 1, "painted\n", "house paint: cracks\n"},
 		{paint, errors.New("nobody saw to this"), 5, "painted\n", "house paint: internal error: nobody saw to this\n"},
-		{paint, Usagef("no %s", "red"), 2, "painted\n", "house paint: no red\n"},
+		{paint, exitcode.Usagef("no %s", "red"), 2, "painted\n", "house paint: no red\n"},
 		{"paint wall", nil, 2, "", "house paint: required flag(s) \"colour\" not set\nsee house paint --help\n"},
 		{"paint --colour red", nil, 2, "", "house paint: accepts 1 arg(s), received 0\nsee house paint --help\n"},
 		{paint + " --gloss", nil, 2, "", "house paint: unknown flag: --gloss\nsee house paint --help\n"},
@@ -153,8 +155,8 @@ func TestCompletion(t *testing.T) {
 	for _, shell := range []string{"bash", "zsh", "fish"} {
 		t.Run(shell, func(t *testing.T) {
 			var script bytes.Buffer
-			if code := Run(t.Context(), testProgram(nil), []string{"completion", shell}, &script, io.Discard); code != Done ||
-				!strings.Contains(script.String(), "house") {
+			code := Run(t.Context(), testProgram(nil), []string{"completion", shell}, &script, io.Discard)
+			if code != exitcode.Done || !strings.Contains(script.String(), "house") {
 				t.Fatal(code, script.String())
 			}
 			if _, err := exec.LookPath(shell); err != nil {
@@ -227,15 +229,9 @@ func TestInside(t *testing.T) {
 	for _, args := range []string{"version", "--version"} {
 		var stdout bytes.Buffer
 		code := Run(t.Context(), Inside(testProgram(nil), module), []string{args}, &stdout, io.Discard)
-		if want := Version() + "\nplumbing unknown\n"; code != Done || stdout.String() != want {
+		if want := Version() + "\nplumbing unknown\n"; code != exitcode.Done || stdout.String() != want {
 			t.Errorf("%s: %d, %q, want %q", args, code, stdout.String(), want)
 		}
-	}
-}
-
-func TestCodeOf(t *testing.T) {
-	if got := []Code{CodeOf(nil), CodeOf(Usage.Of(nil)), CodeOf(io.EOF)}; !reflect.DeepEqual(got, []Code{0, 0, 5}) {
-		t.Error(got)
 	}
 }
 

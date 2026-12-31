@@ -163,9 +163,13 @@ func TestPath(t *testing.T) {
 				t.Errorf("%s: %s gave %v, want ErrPath", name, kind, err)
 			}
 		}
+		if Free(path) {
+			t.Errorf("%s is free", name)
+		}
 	}
-	if _, err := Listen(filepath.Join(dir, "none", "s")); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("a directory that is not there gave %v", err)
+	nowhere := filepath.Join(dir, "none", "s")
+	if _, err := Listen(nowhere); !errors.Is(err, fs.ErrNotExist) || Free(nowhere) {
+		t.Errorf("a directory that is not there gave %v, and the path is free: %v", err, Free(nowhere))
 	}
 	if all, err := os.ReadDir(dir); err != nil || len(all) != 0 {
 		t.Errorf("the refusals left %v (%v)", all, err)

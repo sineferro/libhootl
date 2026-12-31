@@ -5,6 +5,8 @@ package espi
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"path/filepath"
@@ -34,6 +36,7 @@ type wired struct {
 	celsius int
 	reads   bool
 	logs    await.Output
+	ended   error // by which the last Serve of join returned, once that is over
 }
 
 func newWired(t *testing.T) *wired {
@@ -72,7 +75,7 @@ func (w *wired) join(b *espitest.Bus) (part func(), over <-chan struct{}) {
 	ended, was := make(chan struct{}), b.Hellos()
 	var gs sync.WaitGroup
 	gs.Go(func() { b.Serve(w.t, far) })
-	gs.Go(func() { defer close(ended); w.h.Serve(conn) })
+	gs.Go(func() { defer close(ended); w.ended = w.h.Serve(conn) })
 	part = sync.OnceFunc(func() { conn.Close(); gs.Wait() })
 	w.t.Cleanup(part)
 	b.Await(w.t, "the host's hello", func() bool { return b.Hellos() > was })
@@ -258,8 +261,8 @@ func TestHost(t *testing.T) {
 					case <-time.After(30 * time.Second):
 						t.Fatal("the connection never ended")
 					}
-					if !strings.Contains(w.told(), "broke the protocol") {
-						t.Errorf("the log says %q", w.told())
+					if !errors.Is(w.ended, ErrFrame) || w.told() != "" {
+						t.Errorf("Serve = %v, and the log says %q", w.ended, w.told())
 					}
 					w.join(b)
 					w.settled(0)
@@ -295,6 +298,38 @@ func TestHost(t *testing.T) {
 			}
 		})
 	})
+}
+
+// A server that is held in its reset keeps its power, which only a cycle takes away.
+func TestHeldInReset(t *testing.T) {
+	w, b := newWired(t), espitest.NewBus(7)
+	w.h.Set(Computer{Power: On})
+	w.join(b)
+	w.settled(0)
+	b.Clear()
+	for _, c := range []struct {
+		to    Computer
+		holds bool
+		want  string
+	}{
+		{Computer{Power: Starting}, true, "HOST_RST_WARN=1 PLTRST=0"},
+		{Computer{Power: Starting, Resets: 1}, false, ""},
+		{Computer{Power: On, Resets: 1}, false, "PLTRST=1"},
+		{Computer{Power: Starting, Resets: 2, Cycles: 1}, true, cut + " S5=1 S4=1 S3=1"},
+		{Computer{Power: On, Resets: 2, Cycles: 1}, false, "SUS_STAT=1 PLTRST=1"},
+		{Computer{Power: Starting, Resets: 3, Cycles: 1}, true, "HOST_RST_WARN=1 PLTRST=0"},
+		{Computer{Power: Off, Resets: 3, Cycles: 1}, false, "SUS_STAT=0 S3=0 S4=0 S5=0"},
+	} {
+		held := w.clk.Armed(resetHold)
+		w.h.Set(c.to)
+		if c.holds {
+			w.settled(held + 1)
+		} else {
+			w.settled(0)
+		}
+		t.Logf("the computer is %+v", c.to)
+		edges(t, b, c.want)
+	}
 }
 
 func TestOOB(t *testing.T) {
@@ -404,7 +439,7 @@ func TestFunctionsCallTheHost(t *testing.T) {
 	<-over
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.want.Resets != 4 || strings.Count(w.told(), "level=WARN") != 2 {
+	if h.want.Resets != 3 || strings.Count(w.told(), "level=WARN") != 1 {
 		t.Errorf("the functions were called %d times, and the log says %q", h.want.Resets, w.told())
 	}
 }
@@ -432,6 +467,32 @@ func TestZeroConfig(t *testing.T) {
 	}
 	if got := b.Answers(); got[0][len(got[0])-1] != 0xff || len(got[1]) <= len(got[0]) {
 		t.Errorf("the chipset answers % x", got)
+	}
+}
+
+// The connection may end in the middle of a message, which is an error, or between two.
+func TestEndOfTheConnection(t *testing.T) {
+	for name, c := range map[string]struct {
+		sends []byte
+		want  error
+	}{
+		"between two messages": {hello{version: version, id: 7}.frame().append(nil), nil},
+		"within a head":        {[]byte{typeHello}, io.ErrUnexpectedEOF},
+		"within a body":        {[]byte{typeHello, 0, helloSize, 0}, io.ErrUnexpectedEOF},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWired(t)
+			conn, far := w.pipe()
+			if _, err := far.Write(c.sends); err != nil {
+				t.Fatal(err)
+			}
+			if err := far.(*net.UnixConn).CloseWrite(); err != nil {
+				t.Fatal(err)
+			}
+			if err := w.h.Serve(conn); !errors.Is(err, c.want) || w.told() != "" {
+				t.Errorf("Serve = %v, want %v, and the log says %q", err, c.want, w.told())
+			}
+		})
 	}
 }
 

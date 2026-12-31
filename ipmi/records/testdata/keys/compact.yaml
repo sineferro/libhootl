@@ -1,0 +1,44 @@
+owner: 1
+channel: 2
+lun: 3
+number: 4
+entity:
+  id: 5
+  instance: 6
+  container: true
+initialization:
+  settable: true
+  scanning: true
+  events: true
+  thresholds: true
+  hysteresis: true
+  sensorType: true
+  eventsEnabled: true
+  scanningEnabled: true
+capabilities:
+  ignoreIfAbsent: true
+  autoRearm: true
+  hysteresisSupport: 7
+  thresholdAccess: 8
+  eventControl: 9
+type: 10
+eventType: 11
+assertionMask: 12
+deassertionMask: 13
+readingMask: 14
+units:
+  percentage: true
+  rate: 15
+  relation: 16
+  base: 17
+  modifier: 18
+direction: 19
+positiveHysteresis: 20
+negativeHysteresis: 21
+oem: 22
+idString: name
+fruLUN: 23
+modifierType: 24
+shareCount: 25
+entityIncrements: true
+modifierOffset: 26

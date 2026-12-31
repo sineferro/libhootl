@@ -82,6 +82,18 @@ likes. So the goroutine that starts the program keeps its thread until the progr
 **Trap.** With `Killed`, the kernel ends only the program itself. If that is a shell script which did not `exec`, the script's
 children live on when the calling process is killed.
 
+**How, with `Reaped`.** A reaper leads the group: the calling program's own binary, started again beside the program. It reads
+from a pipe whose other end only the calling process has. The pipe ends with that process, and the reaper then kills its own
+group. The program is still a child of the calling process, so its status and the reason of a failed start need no detour.
+
+**Trap.** The reaper is in the group that it kills. As long as it is there, the number of the group is nobody else's. A reaper
+outside of it would have to name the group by a number, which may be another's after the calling process is gone.
+
+**Trap.** The reaper starts first. If the program did, a calling process killed between the two would leave it running.
+
+**Trap.** A program that does not call `Reaper` would start itself as itself, again and again. So `Start` refuses if `Reaper` was
+not called, and does not start the program before the reaper has said that it is one.
+
 ## A PCI function for a virtual machine: pcie/vfiouser
 
 **Guarantee.** When `Serve` ends, the machine sees an end of file at the socket, and no reset of the connection.
@@ -117,6 +129,21 @@ few that do something.
 
 **Trap.** The capability for virtual functions is the last one. A machine emulator adds capabilities of its own behind the last.
 
+## A QEMU that ends with its caller: qemu/child
+
+**Guarantee.** When the calling process is gone, whatever ended it, the QEMU goes too. What a QEMU wrote to its console before it
+ended is read, if it is read within `lastWords`.
+
+**How.** `process/group` runs the QEMU: as `Killed` on Linux, and as `Reaped` on other systems. On Linux a calling process that is
+killed therefore ends the QEMU, but not what the QEMU has started. `child.Sandbox` keeps it from starting anything, and
+`Command.Reaped` has a reaper on Linux too.
+
+**Trap.** The calling process keeps the QEMU's own end of the console, so that it can take back what the guest has not read. The
+console has no end for who reads it while that is open. So it is closed as soon as the QEMU has ended, whatever ended it.
+
+**Trap.** `Finish` closes the client of the monitor before it waits for it. A process that has left the QEMU's group may still
+have the monitor open, and the client would then wait for an end that does not come.
+
 ## The chipset at the bus: qemu/devices/espi
 
 **Guarantee.** After `Settle` has returned true, the wires show the server's state, and the emulator has confirmed the last reset
@@ -141,6 +168,22 @@ the part holds from another goroutine.
 
 **Trap.** The packet error code of PMBus covers the address of the part too. A part that is served at another address than it was
 made with answers with codes that are wrong, and drivers then drop its readings.
+
+## Firmware by PLDM: qemu/devices/pldm
+
+**Guarantee.** Whatever is written to the device, QEMU gets its answer at once. A request that comes again changes nothing twice.
+
+**How.** The methods of the bus only collect a frame and put it into a queue. `Run` takes it from there, and it alone writes to
+the bus. An answer to a request that changed something is kept, and given again if the same request comes under the same number.
+
+**Trap.** To answer in `Stop` would be simpler. The answer is a write to the controller, and takes as long as the controller
+likes. Meanwhile the device would not answer its next message, and QEMU stops the machine until a part has answered.
+
+**Trap.** The answers that are kept go when the state changes. Otherwise a controller that cancels an update, and begins another
+under the same number, would be given the old answer and no update.
+
+**Trap.** An answer goes out before what the command makes the device ask. Until the controller has the answer to its
+`UpdateComponent`, it does not know that it is to give data.
 
 ## Secrets in any writing: redact/credential
 

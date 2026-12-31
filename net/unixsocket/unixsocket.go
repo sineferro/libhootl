@@ -132,8 +132,15 @@ func Bind(fd int, path string) (remove func() error, err error) {
 	})
 }
 
-// Free reports whether a socket can be made at path: nothing is there, or a socket that no program has open.
-func Free(path string) bool { return look(path) == nil }
+// Free reports whether a socket can be made at path: the path is a usable one in a directory that is there, and nothing is at it,
+// or a socket that no program has open.
+func Free(path string) bool {
+	if usable(path) != nil || look(path) != nil {
+		return false
+	}
+	in, err := os.Stat(filepath.Dir(path))
+	return err == nil && in.IsDir()
+}
 
 // Served reports whether a running program has a socket for connections at path. The program does not notice the question. A
 // socket that is bound but does not listen yet counts too.
@@ -171,13 +178,21 @@ func look(path string) error {
 	}
 }
 
-func take(path string, bind func(at string) error) (remove func() error, err error) {
+// usable returns the reason why path can be that of no socket, whatever is there, or nil.
+func usable(path string) error {
 	switch {
 	// Linux takes a path that is empty or begins with @ or a NUL for a name that is no file, and that every user can open.
 	case path == "", path[0] == '@', strings.ContainsRune(path, 0), path[len(path)-1] == '/':
-		return nil, fmt.Errorf("%q: %w", path, ErrPath)
+		return fmt.Errorf("%q: %w", path, ErrPath)
 	case len(path) > MaxPath:
-		return nil, tooLong(path, MaxPath)
+		return tooLong(path, MaxPath)
+	}
+	return nil
+}
+
+func take(path string, bind func(at string) error) (remove func() error, err error) {
+	if err := usable(path); err != nil {
+		return nil, err
 	}
 	release, err := lock(path)
 	if err != nil {

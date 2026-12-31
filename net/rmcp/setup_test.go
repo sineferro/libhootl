@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/sineferro/libhootl/ipmi"
 )
 
 // parsed reads the payload of a session setup message, of the payload type kind.
@@ -49,7 +51,7 @@ var setupMessages = []struct {
 	want encoding.BinaryMarshaler
 }{
 	{"an Open Session Request", PayloadOpenRequest, "5a 04 0000 04030201 " + sha1Set,
-		OpenRequest{Tag: 0x5a, Privilege: PrivilegeAdministrator, ConsoleID: 0x01020304,
+		OpenRequest{Tag: 0x5a, Privilege: ipmi.PrivilegeAdministrator, ConsoleID: 0x01020304,
 			Authentication:  []Authentication{AuthenticationHMACSHA1},
 			Integrity:       []Integrity{IntegrityHMACSHA1},
 			Confidentiality: []Confidentiality{ConfidentialityAESCBC128}}},
@@ -61,10 +63,10 @@ var setupMessages = []struct {
 			Confidentiality: []Confidentiality{0x02}}},
 	{"an Open Session Request that leaves the algorithms open", PayloadOpenRequest,
 		"01 02 0000 04030201  00000000 00000000  01000000 00000000  02000000 00000000",
-		OpenRequest{Tag: 1, Privilege: PrivilegeUser, ConsoleID: 0x01020304}},
+		OpenRequest{Tag: 1, Privilege: ipmi.PrivilegeUser, ConsoleID: 0x01020304}},
 	{"an Open Session Response", PayloadOpenResponse,
 		"5a 00 03 00 04030201 d4c3b2a1  00000008 03000000  01000008 04000000  02000008 01000000",
-		OpenResponse{Tag: 0x5a, Privilege: PrivilegeOperator, ConsoleID: 0x01020304, SystemID: 0xa1b2c3d4,
+		OpenResponse{Tag: 0x5a, Privilege: ipmi.PrivilegeOperator, ConsoleID: 0x01020304, SystemID: 0xa1b2c3d4,
 			Authentication: AuthenticationHMACSHA256, Integrity: IntegrityHMACSHA256,
 			Confidentiality: ConfidentialityAESCBC128}},
 	{"an Open Session Request at a level that is reserved", PayloadOpenRequest, "5a 0f 0000 04030201 " + sha1Set,
@@ -319,13 +321,13 @@ func TestNullPaddedName(t *testing.T) {
 func TestRole(t *testing.T) {
 	for _, c := range []struct {
 		role      Role
-		privilege Privilege
+		privilege ipmi.Privilege
 		nameOnly  bool
 	}{
-		{0x14, PrivilegeAdministrator, true},
-		{0x03, PrivilegeOperator, false},
-		{0xf5, PrivilegeOEM, true},
-		{0xe1, PrivilegeCallback, false},
+		{0x14, ipmi.PrivilegeAdministrator, true},
+		{0x03, ipmi.PrivilegeOperator, false},
+		{0xf5, ipmi.PrivilegeOEM, true},
+		{0xe1, ipmi.PrivilegeCallback, false},
 	} {
 		b := fromHex("5b 000000 d4c3b2a1 " + random1 + " 00 0000 00")
 		b[24] = byte(c.role)

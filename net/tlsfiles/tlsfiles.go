@@ -5,6 +5,7 @@
 package tlsfiles
 
 import (
+	"cmp"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
@@ -31,9 +32,7 @@ type Files struct {
 // is dropped. The clock clk decides whether a certificate is valid, also for the certificates of clients. If clk is nil, it
 // is the real clock.
 func Server(files Files, clk clock.Clock, told func(error)) (*tls.Config, error) {
-	if clk == nil {
-		clk = clock.Real()
-	}
+	clk = cmp.Or(clk, clock.Real())
 	kept, err := reread.New(func() (*tls.Config, error) { return files.read(clk) }, told)
 	if err != nil {
 		return nil, err

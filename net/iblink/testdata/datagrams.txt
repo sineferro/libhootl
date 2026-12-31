@@ -1,0 +1,116 @@
+# Datagrams between a software InfiniBand card and its switch, and what a reader has to make of each. The comment of
+# the package iblink says what is in them. A change here is a change of the format, for every program that speaks it.
+#
+# A datagram has a "name", an "is" and its bytes in one or more lines "hex". It is one of these, with all numbers in hex:
+#   command NUMBER guid SENDER
+#   command NUMBER bytes TOTAL guid SENDER
+#   packet to LID from LID key P_KEY pair QUEUE_PAIR guid SENDER
+#   another version    which is dropped, and may be told of
+#   none               which is dropped
+#
+# The version is in the low four bits of the third byte. It is 0 in this file but where a datagram says otherwise.
+
+name: connect
+is: command 1 guid 02abcdfffe000101
+hex: ffff0000ffff00030000000102abcdfffe000101
+
+name: the answer to connect
+is: command 2 guid 02abcdfffe000101
+hex: ffff0000ffff00030000000202abcdfffe000101
+
+name: disconnect
+is: command 3 guid 02abcdfffe000101
+hex: ffff0000ffff00030000000302abcdfffe000101
+
+name: the answer to disconnect
+is: command 4 guid 02abcdfffe000101
+hex: ffff0000ffff00030000000402abcdfffe000101
+
+name: shutdown
+is: command 5 guid 02abcdfffe000101
+hex: ffff0000ffff00030000000502abcdfffe000101
+
+name: a card that waits says what it has sent
+is: command 6 bytes 0000000123456788 guid 02abcdfffe000101
+hex: ffff0000ffff000500000006000000012345678802abcdfffe000101
+
+name: what a card may have sent
+is: command 7 bytes 0000000123476788 guid 02abcdfffe000101
+hex: ffff0000ffff000500000007000000012347678802abcdfffe000101
+
+name: a card may send without a limit
+is: command 7 bytes ffffffffffffffff guid 02abcdfffe000101
+hex: ffff0000ffff000500000007ffffffffffffffff02abcdfffe000101
+
+name: data
+is: packet to 000b from 000a key 8001 pair 000012 guid 02abcdfffe000101
+hex: 000b0032000a00080400800100000012000000077061796c6f61642e0000000002abcdfffe000101
+
+name: nothing after the base header
+is: packet to 000b from 000a key ffff pair 000012 guid 02abcdfffe000101
+hex: 000b0002000a00061100ffff00000012000000000000000002abcdfffe000101
+
+name: data with a global header, to a group
+is: packet to c001 from 000a key ffff pair ffffff guid 02abcdfffe000101
+hex: c0010003000a00126000000000181b40fe8000000000000002abcdfffe000101ff12401bffff00000000000000000001
+hex: 6400ffff00ffffff0000000000000b1b000000120000000002abcdfffe000101
+
+name: a management datagram to queue pair 0
+is: packet to 000b from 000a key ffff pair 000000 guid 02abcdfffe000101
+hex: 000bf002000a00486400ffff000000000000000000000000000000000101010100000000000000000000123400110000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 02abcdfffe000101
+
+name: a management datagram to queue pair 1
+is: packet to 000b from 000a key ffff pair 000001 guid 02abcdfffe000101
+hex: 000b0002000a00486400ffff000000010000000080010000000000010104010100000000000000000000123400120000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+hex: 02abcdfffe000101
+
+name: the next version
+is: another version
+hex: 000b0102000a00080400800100000012000000077061796c6f61642e0000000002abcdfffe000101
+
+name: the last version there can be, of a command
+is: another version
+hex: ffff0f00ffff00030000000102abcdfffe000101
+
+name: shorter than its header says
+is: none
+hex: 000b0002000a00080400800100000012000000077061796c6f61642e0000000002abcdff
+
+name: longer than its header says
+is: none
+hex: 000b0002000a00080400800100000012000000077061796c6f61642e0000000002abcdfffe00010100000000
+
+name: neither a base header nor a global one
+is: none
+hex: 000b0001000a00080400800100000012000000077061796c6f61642e0000000002abcdfffe000101
+
+name: a command that there is not
+is: none
+hex: ffff0000ffff00030000000802abcdfffe000101
+
+name: a command without its bytes
+is: none
+hex: ffff0000ffff00030000000602abcdfffe000101
+
+name: half of a command's bytes
+is: none
+hex: ffff0000ffff0004000000070000000102abcdfffe000101
+
+name: bytes behind a command that has none
+is: none
+hex: ffff0000ffff000500000001000000012345678802abcdfffe000101
+
+name: less than a command
+is: none
+hex: ffff0000ffff000202abcdfffe000101

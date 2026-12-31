@@ -100,10 +100,10 @@ func (m *message) closeFDs() {
 }
 
 var (
-	errFrame   = errors.New("a message that is no vfio-user")
-	errVersion = errors.New("a client of another major version")
-	errEnd     = errors.New("the server ends")
-	errSilent  = errors.New("a client that does not say its version")
+	errFrame   = errors.New("vfiouser: a message that is no vfio-user")
+	errVersion = errors.New("vfiouser: a client of another major version")
+	errEnd     = errors.New("vfiouser: the server ends")
+	errSilent  = errors.New("vfiouser: a client that does not say its version")
 )
 
 // receive reads one message, and never a byte more. The kernel delivers descriptors with the bytes that they were sent with, so a
