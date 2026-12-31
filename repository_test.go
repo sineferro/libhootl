@@ -24,8 +24,10 @@ var layers = repocheck.Layers{
 		"clock/clocktest":   {"clock", "testing"},
 		"clock/duration":    {},
 		"cmd/release":       {"cli/exitcode", "cli/program", "github.com/spf13/cobra", "internal/release"},
+		"encoding/cpio":     {},
 		"encoding/jsondoc":  {"files/bounded"},
 		"encoding/jsonwalk": {"files/bounded"},
+		"encoding/numbered": {},
 		"examples/lamp": {"api/endpoint", "api/eventlog", "api/operator", "cli/exitcode", "cli/program", "clock",
 			"clock/duration", "files/sealed", "files/yamlfile", "github.com/danielgtaylor/huma/v2", "github.com/spf13/cobra"},
 		"files/bounded":              {},
@@ -36,6 +38,8 @@ var layers = repocheck.Layers{
 		"files/secret":               {"files/bounded", "files/wholefile"},
 		"files/wholefile":            {},
 		"files/yamlfile":             {"files/bounded", "go.yaml.in/yaml/v3"},
+		"firmware/fdt":               {},
+		"firmware/ubootenv":          {},
 		"hwid":                       {},
 		"internal/playaction":        {"go.yaml.in/yaml/v3"},
 		"internal/release":           {},
@@ -66,6 +70,7 @@ var layers = repocheck.Layers{
 		"qemu/devices/inband/inbandtest":      {"ipmi", "qemu/devices/inband/internal/extern", "testing"},
 		"qemu/devices/pldm": {"clock", "qemu/devices/i2c", "qemu/devices/pldm/internal/mctp",
 			"qemu/devices/pldm/internal/message"},
+		"qemu/devices/spi":                   {},
 		"qemu/devices/pldm/internal/mctp":    {"qemu/devices/i2c"},
 		"qemu/devices/pldm/internal/message": {},
 		"qemu/e2e":                           {},
@@ -74,14 +79,20 @@ var layers = repocheck.Layers{
 		"redfish/dmtf":                       {},
 		"redfish/dmtf/internal/generate":     {},
 		"redfish/redfishtest":                {},
-		"redact/credential":                  {"golang.org/x/crypto/scrypt", "redact/credential/internal/hook"},
-		"testing/await":                      {"testing"},
-		"testing/isolate":                    {"net/tlscert", "testing"},
-		"testing/memnet":                     {},
-		"testing/reference":                  {"testing", "testing/update"},
-		"testing/update":                     {},
-		"redact/credential/credentialtest":   {"redact/credential/internal/hook", "testing"},
-		"redact/credential/internal/hook":    {},
+		"redact/credential":                  {"golang.org/x/crypto/scrypt", "redact/credential/internal/hook", "redact/texturl"},
+		"redact/replace": {"hwid", "redact/credential", "redact/textpair", "redact/textset",
+			"redact/texturl"},
+		"redact/textform":                  {"hwid"},
+		"redact/textpair":                  {"redact/credential", "redact/textset"},
+		"redact/textset":                   {},
+		"redact/texturl":                   {},
+		"testing/await":                    {"testing"},
+		"testing/isolate":                  {"net/tlscert", "testing"},
+		"testing/memnet":                   {},
+		"testing/reference":                {"testing", "testing/update"},
+		"testing/update":                   {},
+		"redact/credential/credentialtest": {"redact/credential/internal/hook", "testing"},
+		"redact/credential/internal/hook":  {},
 		"testing/repocheck": {"github.com/yuin/goldmark/...", "go.yaml.in/yaml/v3", "golang.org/x/net/html",
 			"testing"},
 	},
@@ -95,7 +106,8 @@ var layers = repocheck.Layers{
 }
 
 func TestRepository(t *testing.T) {
-	r := repocheck.Open(t, ".", "redfish/redfishtest/testdata", "redfish/dmtf/LICENSE-DMTF.md")
+	r := repocheck.Open(t, ".", "redfish/redfishtest/testdata", "redfish/dmtf/LICENSE-DMTF.md",
+		"tools") // a module of its own, with a test of its own
 	r.SPDX(t, "BSD-3-Clause")
 	r.Links(t)
 	r.Reached(t)

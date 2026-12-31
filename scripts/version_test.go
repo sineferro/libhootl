@@ -23,6 +23,12 @@ func shell(t *testing.T, dir, script string, args ...string) (string, error) {
 // repo makes a git repository with one commit, and changes it by a script.
 func repo(t *testing.T, script string) string {
 	t.Helper()
+	for _, v := range os.Environ() {
+		if name, _, _ := strings.Cut(v, "="); strings.HasPrefix(name, "GIT_") {
+			t.Setenv(name, "") // so that it comes back behind the test
+			os.Unsetenv(name)
+		}
+	}
 	// The settings of whoever runs the test may sign tags, or hide untracked files.
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", "")
@@ -53,6 +59,20 @@ func repo(t *testing.T, script string) string {
 	return root
 }
 
+// A test that runs from a hook of git gets variables that name the repository of the hook.
+func TestRepositoryOfCaller(t *testing.T) {
+	callers := filepath.Join(t.TempDir(), "callers")
+	t.Setenv("GIT_DIR", callers)
+	t.Setenv("GIT_INDEX_FILE", callers+".index")
+	root := repo(t, "")
+	if _, err := os.Stat(filepath.Join(root, ".git", "index")); err != nil {
+		t.Error(err)
+	}
+	if left, _ := filepath.Glob(callers + "*"); left != nil {
+		t.Errorf("it wrote %v", left)
+	}
+}
+
 func version(t *testing.T, dir string, args ...string) (string, error) {
 	t.Helper()
 	script, err := filepath.Abs("version.sh")
@@ -70,6 +90,7 @@ func TestVersion(t *testing.T) {
 	}{
 		"no tag":                         {"", ".", "COMMIT"},
 		"a tag that is no version":       {"git tag latest && git tag vnext", ".", "COMMIT"},
+		"a tag of the tools":             {"git tag tools/v1.2.0 && git tag v1.1.0", ".", "v1.1.0-COMMIT"},
 		"a rehearsal":                    {"git tag v1.2.0-rc.9 && git tag v1.2.0-rc.10", ".", "v1.2.0-rc.10-COMMIT"},
 		"a release after its rehearsals": {"git tag v1.2.0-rc.1 && git tag v1.2.0 && git tag v1.2.0-rc.2", ".", "v1.2.0-COMMIT"},
 		"two releases":                   {"git tag v1.9.0 && git tag v1.10.0", ".", "v1.10.0-COMMIT"},

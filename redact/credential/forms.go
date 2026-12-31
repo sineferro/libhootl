@@ -418,13 +418,10 @@ func (w *walk) add(r reach) {
 // reset forgets where the input was. f may have more texts since.
 func (w *walk) reset(f *forms) { w.f, w.now, w.ended = f, w.now[:0], -1 }
 
-// span is a part of the input.
-type span struct{ start, end int }
-
 // join adds u to us, which are apart and in order, and makes one of those that overlap. u ends no earlier than any of us.
-func join(us []span, u span) []span {
-	for len(us) > 0 && us[len(us)-1].end > u.start {
-		u.start = min(u.start, us[len(us)-1].start)
+func join(us []Span, u Span) []Span {
+	for len(us) > 0 && us[len(us)-1].End > u.Start {
+		u.Start = min(u.Start, us[len(us)-1].Start)
 		us = us[:len(us)-1]
 	}
 	return append(us, u)
@@ -432,7 +429,7 @@ func join(us []span, u span) []span {
 
 // find joins to us the texts in b that start before limit and end in b. from says where a text may start first. With cut, w is
 // left at the end of b with all texts that may run past it.
-func (f *forms) find(us []span, b []byte, limit int, from map[int]int, w *walk, cut bool) []span {
+func (f *forms) find(us []Span, b []byte, limit int, from map[int]int, w *walk, cut bool) []Span {
 	w.reset(f)
 	for i := 0; i < len(b); i++ {
 		if len(w.now) == 0 {
@@ -452,7 +449,7 @@ func (f *forms) find(us []span, b []byte, limit int, from map[int]int, w *walk, 
 			}
 		}
 		if w.ended >= 0 {
-			us = join(us, span{w.ended, i + 1})
+			us = join(us, Span{w.ended, i + 1})
 		}
 	}
 	read(len(b))

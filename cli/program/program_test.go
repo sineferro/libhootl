@@ -101,6 +101,38 @@ func TestRun(t *testing.T) {
 	}
 }
 
+func TestInterrupted(t *testing.T) {
+	ctrlC := errors.New("interrupt signal received")
+	ended, end := context.WithCancelCause(t.Context())
+	end(ctrlC)
+	for name, c := range map[string]struct {
+		ctx  context.Context
+		err  error
+		want exitcode.Code
+		says string
+	}{
+		"the command's context":      {ended, fmt.Errorf("step 3: %w", context.Canceled), exitcode.Interrupted, "interrupted"},
+		"why it ended":               {ended, ctrlC, exitcode.Interrupted, "interrupted"},
+		"a context of its own":       {t.Context(), context.Canceled, exitcode.Internal, "internal error: context canceled"},
+		"another error at that time": {ended, io.ErrUnexpectedEOF, exitcode.Internal, "internal error: unexpected EOF"},
+		"an error with a code":       {ended, exitcode.Findings.Of(context.Canceled), exitcode.Findings, "context canceled"},
+		"a clean end":                {ended, nil, exitcode.Done, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var stderr bytes.Buffer
+			does := &cobra.Command{Use: "do", RunE: func(*cobra.Command, []string) error { return c.err }}
+			code := Run(c.ctx, New("lamp", "Light a lamp", "", does), []string{"do"}, io.Discard, &stderr)
+			want := ""
+			if c.says != "" {
+				want = "lamp do: " + c.says + "\n"
+			}
+			if code != c.want || stderr.String() != want {
+				t.Errorf("exit code %d, %q; want %d, %q", code, stderr.String(), c.want, want)
+			}
+		})
+	}
+}
+
 func TestSignals(t *testing.T) {
 	// A run under nohup, or after this one in the same process, begins with SIGHUP ignored.
 	asked := make(chan os.Signal, 1)

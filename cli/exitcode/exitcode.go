@@ -15,11 +15,12 @@ type Code int
 // The codes of every command.
 const (
 	Done        Code = 0
-	Findings    Code = 1 // the command finished, and found a problem in what it examined
-	Usage       Code = 2 // the command line is wrong, or a file or an address that it names
-	Unreachable Code = 3 // a server or a device did not answer
-	Refused     Code = 4 // the command would break a safety rule
-	Internal    Code = 5 // the program itself failed. An error without a code counts as this
+	Findings    Code = 1   // the command finished, and found a problem in what it examined
+	Usage       Code = 2   // the command line is wrong, or a file or an address that it names
+	Unreachable Code = 3   // a server or a device did not answer
+	Refused     Code = 4   // the command would break a safety rule
+	Internal    Code = 5   // the program itself failed. An error without a code counts as this
+	Interrupted Code = 130 // a signal ended the command, as a shell has it for Ctrl-C
 )
 
 type ended struct {

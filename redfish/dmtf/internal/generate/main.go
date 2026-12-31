@@ -29,7 +29,7 @@ const maxDepth = 8
 
 var (
 	schemaFile = regexp.MustCompile(`^([A-Za-z0-9]+)\.v([0-9]+)_([0-9]+)_([0-9]+)\.json$`)
-	baseFile   = regexp.MustCompile(`^(Base)\.([0-9]+)\.([0-9]+)\.([0-9]+)\.json$`)
+	registry   = regexp.MustCompile(`^([A-Za-z]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)\.json$`)
 	refForm    = regexp.MustCompile(`^(?:https?://redfish\.dmtf\.org/schemas/(swordfish/)?v1/([A-Za-z0-9_.-]+\.json))?` +
 		`#/definitions/([A-Za-z0-9_]+)$`)
 )
@@ -348,30 +348,30 @@ func sorted[V any](m map[string]V) []string {
 	return out
 }
 
-// messages returns the lines of the newest Base message registry in dir, and its version.
-func messages(dir string) (lines []string, newest version, err error) {
+// messages returns the lines of the newest message registry of this name in dir, and its version.
+func messages(dir, name string) (lines []string, newest version, err error) {
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, newest, err
 	}
 	for _, f := range files {
-		if _, v, ok := versioned(baseFile, f.Name()); ok && slices.Compare(v[:], newest[:]) > 0 {
+		if of, v, ok := versioned(registry, f.Name()); ok && of == name && slices.Compare(v[:], newest[:]) > 0 {
 			newest = v
 		}
 	}
 	//nolint:gosec // the directory is what the user names, and the file name is made of numbers
-	data, err := os.ReadFile(filepath.Join(dir, "Base."+newest.String()+".json"))
+	data, err := os.ReadFile(filepath.Join(dir, name+"."+newest.String()+".json"))
 	if err != nil {
 		return nil, newest, err
 	}
-	var registry struct {
+	var doc struct {
 		Messages map[string]struct{ Message, Resolution, Severity string }
 	}
-	if err := json.Unmarshal(data, &registry); err != nil {
+	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, newest, err
 	}
-	for _, id := range sorted(registry.Messages) {
-		m := registry.Messages[id]
+	for _, id := range sorted(doc.Messages) {
+		m := doc.Messages[id]
 		if m.Message == "" || strings.ContainsAny(m.Message+m.Resolution+m.Severity, "\t\n") {
 			return nil, newest, fmt.Errorf("message %s would break the file", id)
 		}
@@ -401,9 +401,19 @@ func generate(release, from, to string) error {
 	if err != nil {
 		return err
 	}
-	base, v, err := messages(filepath.Join(from, "registries"))
+	base, v, err := messages(filepath.Join(from, "registries"), "Base")
 	if err != nil {
 		return err
+	}
+	var events []string
+	for _, name := range []string{"ResourceEvent", "SensorEvent"} {
+		lines, v, err := messages(filepath.Join(from, "registries"), name)
+		if err != nil {
+			return err
+		}
+		for _, line := range lines {
+			events = append(events, fmt.Sprintf("%s.%d.%d.%s", name, v[0], v[1], line))
+		}
 	}
 	for file, content := range map[string]string{
 		"names.txt": text("From the JSON schemas of DMTF's Redfish release "+release+". See LICENSE-DMTF.md.\n"+
@@ -416,6 +426,9 @@ func generate(release, from, to string) error {
 		"messages.txt": text("From the message registry Base "+v.String()+" of DMTF's Redfish release "+release+
 			". See LICENSE-DMTF.md.\n"+
 			"With tabs between them: the message, its severity, its text and its resolution.", base),
+		"events.txt": text("From the newest message registries ResourceEvent and SensorEvent of DMTF's Redfish release "+release+
+			". See LICENSE-DMTF.md.\n"+
+			"With tabs between them: the MessageId, the message's severity, its text and its resolution.", events),
 	} {
 		//nolint:gosec // sources of the package, which everybody may read
 		if err := os.WriteFile(filepath.Join(to, file), []byte(content), 0o644); err != nil {

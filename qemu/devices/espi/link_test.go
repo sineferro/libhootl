@@ -83,6 +83,20 @@ func (f *far) connectAt(t testing.TB, id, knows uint64, took, controllers uint32
 	return mine, f.step(t), err
 }
 
+// meets begins a connection that is not to get further than the hello of the end id.
+func (f *far) meets(t testing.TB, id, knows uint64, took uint32) hello {
+	t.Helper()
+	f.h.begin()
+	mine, err := parseHello(of(f.step(t), typeHello)[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.h.take(hello{version: version, id: id, knows: knows, taken: [channels]uint32{took}}.frame()); err != nil {
+		t.Fatal(err)
+	}
+	return mine
+}
+
 func oobAsk(number uint32, command byte) frame {
 	return frame{typeOOB, append(binary.LittleEndian.AppendUint32(nil, number), 0x21, 0, 4, 2, command, 1, 0x0f)}
 }
@@ -214,17 +228,24 @@ func TestLink(t *testing.T) {
 				t.Errorf("it came as %+v, %v", now, err)
 			}
 		})
-		t.Run("an end that ends the connection at the hello finds another the next time", func(t *testing.T) {
+		t.Run("an end that ends the connection at the hello twice in a row finds another the next time", func(t *testing.T) {
 			f, me, _ := answered(t)
-			f.h.begin()
-			f.step(t)
-			if err := f.h.take(hello{version: version, id: 7, knows: me.id, taken: [channels]uint32{1}}.frame()); err != nil {
-				t.Fatal(err)
+			ends := func(id uint64) {
+				t.Helper()
+				now := f.meets(t, 7, me.id, 1)
+				f.h.end()
+				if now.id != id {
+					t.Errorf("it came as %d, want %d", now.id, id)
+				}
+			}
+			ends(me.id)
+			if now, _, err := f.connect(t, 7, me.id, 1); err != nil || now.id != me.id { // it was only a connection that ended
+				t.Fatalf("it came as %+v, %v", now, err)
 			}
 			f.h.end()
-			if now, _, _ := f.connect(t, 7, me.id, 1); now.id == me.id {
-				t.Error("it came as the same again")
-			}
+			ends(me.id)
+			ends(me.id)
+			ends(me.id + 1)
 		})
 		t.Run("only the first message is a hello", func(t *testing.T) {
 			f := newFar(40)

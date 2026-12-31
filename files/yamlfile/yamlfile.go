@@ -220,8 +220,13 @@ func plain(n *yaml.Node, at string) *fault {
 // core are the tags that YAML gives to a value by itself.
 var core = []string{"", "!!null", "!!bool", "!!int", "!!float", "!!str", "!!timestamp", "!!seq", "!!map"}
 
+// below is the place of the value of key. It is one line, whatever the key has in it.
 func below(at string, key *yaml.Node) string {
-	return at + "/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(key.Value)
+	name := key.Value
+	if strings.ContainsFunc(name, func(r rune) bool { return !strconv.IsPrint(r) }) {
+		name = strconv.Quote(name)
+	}
+	return at + "/" + strings.NewReplacer("~", "~0", "/", "~1").Replace(name)
 }
 
 // check looks only at the head.

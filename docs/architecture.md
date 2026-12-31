@@ -8,15 +8,17 @@ libhootl is a set of packages, and no framework. A program takes the ones that i
 | Directory | What is in it | What it knows of hardware |
 |---|---|---|
 | `clock` | The time, as a value | Nothing |
-| `encoding` | Forms of data that programs share, which is JSON today | Nothing |
+| `encoding` | Forms of data that programs share: JSON, ranges of names, and cpio archives | Nothing |
 | `files`, `net`, `process` | What a program does with its operating system | Nothing, but for two protocols: IPMI's over a network in `net/rmcp`, and that of InfiniBand's cable in `net/iblink` |
 | `cli`, `api` | How people and programs operate a program | Nothing |
 | `ipmi` | The numbers and records of IPMI, and their bytes | A standard, never a machine |
 | `hwid` | The notations of MAC addresses, GUIDs and UUIDs | Standards, and how makers of cards make a GUID from a MAC address, never a machine |
+| `firmware` | What is in an image of flash memory | Formats that many boot loaders and kernels share, never what a certain image has |
 | `redact` | Secrets, and how to keep them out of what is written | Nothing |
 | `redfish` | The rules of Redfish, and what DMTF publishes | A standard, never a machine |
 | `pcie`, `qemu` | Devices for a virtual machine, the control of QEMU, and how a computer lists its PCI functions | How a kind of device behaves, never which device a machine has |
 | `testing` | Help for tests | Nothing |
+| `tools` | Programs for images of firmware, as a [module of their own](../tools/README.md) | What `firmware` knows |
 | `cmd`, `scripts` | What a project runs to release a program | Nothing |
 | `actions` | What a workflow of GitHub uses | Nothing |
 | `examples` | A small program that is built on the others | |
@@ -63,7 +65,7 @@ is allowed. A package without an entry fails the test, and so does an entry that
 | You are | Take |
 |---|---|
 | A console or a controller on a network | `net/rmcp` for the sessions, `ipmi` for what is in them |
-| The server of a controller that QEMU emulates | The types `KCS` and `SSIF` of `qemu/devices/inband` |
+| The server of a controller that QEMU emulates | The types `KCS`, `BT` and `SSIF` of `qemu/devices/inband` |
 | The controller of a server that QEMU emulates | `Serve` of `qemu/devices/inband` |
 
 ### To write a file
@@ -101,6 +103,20 @@ program calls `group.Reaper` first in its `main`. `Left` is for a program that n
 
 `redact/credential` has `Scrub` for a secret that is long enough to be found anywhere, and `Common` for one such as `admin`, which
 is a word too. Take `IsCommon` to tell. A `Key` is for a later run that no longer has the secret.
+
+`redact/textpair` is for a secret that nobody gave you: it finds a value by the name beside it.
+`redact/texturl` finds one by its place in a URL: a password, or the value of a query. It gives the hosts and paths too, as a name
+or a token may stand there. What of these is a secret, and what to write for it, the program decides. It has to do something about
+a part that is `Unclear` too: hide it, or tell a person.
+
+`redact/textform` finds what needs no name beside it, as a MAC address or the hash of a password does not. A name or a serial
+number looks like any other word, and for these you need their values.
+
+`redact/textset` only finds. It is for very many texts that are no secrets by themselves, such as names and serial numbers, where
+the program decides what to write for each.
+
+`redact/replace` puts these together. Take it for a text that is to be shared and still read as one of a machine: it writes other
+values in place of the ones that you give it, in the notation that it finds them in, and hides the secrets.
 
 ### To test what waits
 

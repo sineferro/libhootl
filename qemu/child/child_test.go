@@ -31,6 +31,9 @@ const (
 	lastWords = 2 * time.Second
 	// role is the environment variable that makes the test binary act as another program.
 	role = "CHILD_TEST_ROLE"
+	// waits is a command that runs until it is killed, or until the stream of held ends. That ends with the test, however the
+	// test ends: a command that only slept would be left behind by a run that is killed.
+	waits = "cat <&5 >/dev/null"
 )
 
 func TestMain(m *testing.M) {
@@ -42,7 +45,7 @@ func TestMain(m *testing.M) {
 	case "leaver":
 		err = leaver()
 	default:
-		err = caller(as == "reaped")
+		err = caller(as)
 	}
 	fmt.Fprintln(os.Stderr, err)
 	os.Exit(1)
@@ -110,18 +113,27 @@ func line(t *testing.T, r io.Reader, want string) {
 	}
 }
 
-// held is a pipe whose write end the program inherits, and what it starts. Reading it ends when they are all gone.
-func held(t *testing.T, c *child.Command) *os.File {
+// held is a stream whose other end the program inherits as descriptor 5, and so does what it starts. Reading it ends when they
+// are all gone.
+func held(t *testing.T, c *child.Command) net.Conn {
 	t.Helper()
-	r, w, err := os.Pipe()
+	ours, theirs, err := child.Pair()
 	must(t, err)
-	t.Cleanup(func() { r.Close() })
-	must(t, r.SetReadDeadline(time.Now().Add(failsafe)))
-	c.Files = append(c.Files, w)
-	return r
+	t.Cleanup(func() { ours.Close() })
+	must(t, ours.SetReadDeadline(time.Now().Add(failsafe)))
+	c.Files = append([]*os.File{theirs}, c.Files...)
+	return ours
 }
 
-func allGone(t *testing.T, held *os.File) {
+// waiting is a program that only waits.
+func waiting(t *testing.T, reaped bool) child.Command {
+	t.Helper()
+	c := shell("exec "+waits, reaped)
+	held(t, &c)
+	return c
+}
+
+func allGone(t *testing.T, held net.Conn) {
 	t.Helper()
 	if rest, err := io.ReadAll(held); len(rest) > 0 || err != nil {
 		t.Errorf("the program or one that it started is left: %q, %v", rest, err)
@@ -162,7 +174,7 @@ func TestItsOwnEnd(t *testing.T) {
 	each(t, func(t *testing.T, reaped bool) {
 		var console bytes.Buffer
 		over := make(chan struct{})
-		c := shell("sleep 1000 & read go <&3; echo last words >&4; exit 3", reaped)
+		c := shell(waits+" & read go <&3; echo last words >&4; exit 3", reaped)
 		c.Drain = func(p *child.Process) {
 			defer close(over)
 			_, err := io.Copy(&console, p.Console)
@@ -172,7 +184,7 @@ func TestItsOwnEnd(t *testing.T) {
 		}
 		left := held(t, &c)
 		p := start(t, c)
-		start(t, shell("sleep 1000", reaped))
+		start(t, waiting(t, reaped))
 		if ended(p) {
 			t.Error("it is done though it runs")
 		}
@@ -195,7 +207,7 @@ func TestItsOwnEnd(t *testing.T) {
 
 func TestFinish(t *testing.T) {
 	each(t, func(t *testing.T, reaped bool) {
-		c := shell("sleep 1000 & echo ready >&3; wait", reaped)
+		c := shell(waits+" & echo ready >&3; wait", reaped)
 		left := held(t, &c)
 		p := start(t, c)
 		line(t, p.Monitor, "ready")
@@ -222,7 +234,7 @@ func TestFinishWaitsForTheConsole(t *testing.T) {
 	for name, slow := range map[string]bool{"until it is read": false, "for 2 seconds": true} {
 		t.Run(name, func(t *testing.T) {
 			let, reads := make(chan struct{}), make(chan struct{})
-			c := shell("sleep 1000", false)
+			c := waiting(t, false)
 			c.Drain = func(*child.Process) { close(reads); <-let }
 			p := start(t, c)
 			within(t, "the call of Drain", func() { <-reads })
@@ -254,7 +266,9 @@ const greeted = `echo '{"QMP": {"version": {"qemu": {"major": 11, "minor": 1, "m
 read asked <&3; echo '{"return": {}, "id": 1}' >&3; echo '{"event": "RESET"}' >&3; `
 
 func TestFinishWaitsForTheClient(t *testing.T) {
-	p := start(t, shell(greeted+"sleep 1000", false))
+	c := shell(greeted+"exec "+waits, false)
+	held(t, &c)
+	p := start(t, c)
 	told, let := make(chan struct{}), make(chan struct{})
 	client, err := qmp.New(t.Context(), p.Monitor, qmp.Options{Handler: func(qmp.Event) { close(told); <-let }})
 	must(t, err)
@@ -273,14 +287,15 @@ func TestFinishWaitsForTheClient(t *testing.T) {
 
 // leaver answers as the program does, and leaves a process outside its group that has the monitor open.
 func leaver() error {
-	cmd := exec.Command("sleep", "1000")
+	cmd := exec.Command("cat")
+	cmd.Stdin = os.NewFile(5, "held")
 	cmd.ExtraFiles = []*os.File{os.NewFile(3, "monitor")}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	return syscall.Exec("/bin/sh", []string{"sh", "-c", fmt.Sprintf("echo %d >&4; ", cmd.Process.Pid) + greeted +
-		"exec sleep 1000"}, os.Environ())
+		"exec " + waits}, os.Environ())
 }
 
 func TestFinishThoughAnotherHasTheMonitor(t *testing.T) {
@@ -290,11 +305,13 @@ func TestFinishThoughAnotherHasTheMonitor(t *testing.T) {
 			_ = syscall.Kill(stray, syscall.SIGKILL)
 		}
 	})
-	p := start(t, child.Command{Path: os.Args[0], Env: append(os.Environ(), role+"=leaver"),
+	c := child.Command{Path: os.Args[0], Env: append(os.Environ(), role+"=leaver"),
 		Drain: func(p *child.Process) {
 			_, _ = fmt.Fscan(p.Console, &stray)
 			_, _ = io.Copy(io.Discard, p.Console)
-		}})
+		}}
+	held(t, &c)
+	p := start(t, c)
 	told := make(chan struct{})
 	client, err := qmp.New(t.Context(), p.Monitor, qmp.Options{Handler: func(qmp.Event) { close(told) }})
 	must(t, err)
@@ -336,8 +353,7 @@ func TestAConsoleThatNobodyReads(t *testing.T) {
 
 func TestTakeBack(t *testing.T) {
 	got := make(chan string, 1)
-	c := shell("exec sleep 1000", false)
-	p := start(t, c)
+	p := start(t, waiting(t, false))
 	_, err := io.WriteString(p.Console, "typed\n")
 	must(t, err)
 	go func() {
@@ -351,35 +367,49 @@ func TestTakeBack(t *testing.T) {
 	})
 }
 
-// caller runs a program, and waits to be killed. The program inherits what caller has as descriptor 3.
-func caller(reaped bool) error {
-	script := "echo ready >&5; exec sleep 1000"
-	if reaped {
-		script = "sleep 1000 & echo ready >&5; wait"
+// caller runs a program, and waits to be killed, or for the end of the test, which is that of its standard input. Descriptor 3 is
+// a stream of the test's, and the program tells there that it runs.
+func caller(as string) error {
+	told := os.NewFile(3, "told")
+	life := told
+	if as == "cut off" { // as in a test whose run is killed, the program waits for a stream of its caller's
+		ours, theirs, err := child.Pair()
+		if err != nil {
+			return err
+		}
+		defer ours.Close()
+		life = theirs
 	}
-	c := shell(script, reaped)
-	c.Files = []*os.File{os.NewFile(3, "held")}
-	p, err := child.Start(c)
-	if err != nil {
+	script := waits + " & echo ready >&6; wait"
+	if as == "alone" {
+		script = "echo ready >&6; exec " + waits
+	}
+	c := shell(script, as == "reaped")
+	c.Files = []*os.File{life, told}
+	if _, err := child.Start(c); err != nil {
 		return err
 	}
-	<-p.Done()
-	return errors.New("the program has ended")
+	_, _ = io.Copy(io.Discard, os.Stdin)
+	return errors.New("the test has ended")
 }
 
+// The package ends the program that is alone, and with a reaper also what that has started. Without one, what it has started has
+// to end by itself. In these tests it does, so that a run of them that is killed leaves nothing behind.
 func TestItsCallerIsKilled(t *testing.T) {
-	for _, as := range []string{"alone", "reaped"} {
+	for _, as := range []string{"alone", "reaped", "cut off"} {
 		t.Run(as, func(t *testing.T) {
-			r, w, err := os.Pipe()
+			ours, theirs, err := child.Pair()
 			must(t, err)
-			defer r.Close()
-			must(t, r.SetReadDeadline(time.Now().Add(failsafe)))
+			defer ours.Close()
+			must(t, ours.SetReadDeadline(time.Now().Add(failsafe)))
 			cmd := exec.Command(os.Args[0])
 			cmd.Env = append(os.Environ(), role+"="+as)
-			cmd.ExtraFiles = []*os.File{w}
+			cmd.ExtraFiles = []*os.File{theirs}
+			_, err = cmd.StdinPipe()
+			must(t, err)
 			must(t, cmd.Start())
-			w.Close()
-			out := bufio.NewReader(r)
+			theirs.Close()
+			out := bufio.NewReader(ours)
 			if said, err := out.ReadString('\n'); said != "ready\n" {
 				t.Errorf("the program says %q, %v", said, err)
 			}

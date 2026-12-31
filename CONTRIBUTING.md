@@ -1,7 +1,8 @@
 # Contributing to libhootl
 
 Thanks for helping. The [README](README.md) has what each package is for, and a package's own comment says how it is used. You
-need Go 1.27, `make` and a unix system. CI runs the tests on Linux, and only builds them for macOS and the BSDs.
+need Go 1.27, `make` and a unix system. CI runs the tests on Linux, and only builds them for macOS and the BSDs. For a browser it
+builds some of the packages.
 
 ## What belongs here
 
@@ -32,6 +33,9 @@ A pull request is complete: it includes the tests for what it changes, and CI pa
 - **Layers.** `repository_test.go` has what each package may import of the others and of the large outside modules. A new
   package gets its line there, and a row in the README. What is for tests alone is below `testing`, or beside the package that it
   is for.
+
+- **Programs** in `tools` share one command line: `tools/internal/tool` has the flags and the exit codes. A new one gets its line
+  in `tools/repository_test.go`, and in `tools/README.md` a session that a reader can repeat.
 
 ## Checks
 
@@ -71,7 +75,13 @@ nothing can take it back.
 2. Run `make release-check VERSION=vX.Y.Z` on that commit. It pushes nothing.
 3. Make the tag, and push that one tag by its name: `git push origin refs/tags/vX.Y.Z`. Never use `git push --tags`, which
    publishes every tag that you have.
-4. Publish the draft of the notes that `release.yml` makes.
+4. Publish the draft of the notes that `release.yml` makes. A published release takes no more files. That of the tools has their
+   archives, which `make archives` builds here, and must not be set as the latest release.
+
+The programs in `tools` are a module of their own, with tags of their own such as `tools/v0.1.0`. In the repository, `go.work` in
+`tools` builds them with the library beside them. Whoever installs one gets the library that `tools/go.mod` names. So release the
+library first. Then name that version in `tools/go.mod`, run `GOWORK=off go mod tidy` there, and go on from step 1 with
+`VERSION=tools/vX.Y.Z`. `go.mod` there must never have a `replace`, as `go install` of a version refuses a module with one.
 
 Never move or delete a tag. If a release is bad, name it in a `retract` line of `go.mod`, and make the next release.
 

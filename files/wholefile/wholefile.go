@@ -49,9 +49,22 @@ func ReplaceIn(root *os.Root, name string, write func(*os.File) error) error {
 	return put(root, name, false, write)
 }
 
+// SyncDir writes the names in the directory dir to the disk, so that files which the caller itself renamed there keep them after
+// a loss of power. That is for several files that change together, whose contents are on the disk already: New and Replace do it
+// for theirs. A file system that cannot do it is no error.
+func SyncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return syncNames(d)
+}
+
 // Temp returns the name of the temporary file that this package writes first, in the same directory as name. If several callers
 // write name at once, the others add a number, as in .name.tmp1. Do not use such names for anything else: every New or Replace of
-// name first removes all of these files that no running writer holds.
+// name first removes all of these files that no running writer holds. On a file system without locks, and in a
+// browser, nobody can tell, and they stay.
 func Temp(name string) string {
 	dir, base := filepath.Split(name)
 	return dir + temp(base, 0)
@@ -132,12 +145,12 @@ func put(root *os.Root, name string, fresh bool, write func(*os.File) error) err
 			return err
 		}
 		renamed = true
-		return syncDir(d)
+		return syncNames(d)
 	}
 	if err := dir.Link(beside, name); err != nil {
 		return err
 	}
-	if err := syncDir(d); err != nil {
+	if err := syncNames(d); err != nil {
 		_ = dir.Remove(name) // the caller is told that there is no file, so there must be none
 		return err
 	}
@@ -180,7 +193,7 @@ func isTemp(at, name string) bool {
 // remove removes a temporary file unless a running writer holds it. The file is never reused, because New may already have linked
 // it to its final name.
 func remove(dir *os.Root, at string) {
-	f, err := dir.OpenFile(at, os.O_WRONLY|syscall.O_NONBLOCK, 0)
+	f, err := dir.OpenFile(at, os.O_WRONLY|atOnce, 0)
 	if err != nil {
 		return
 	}
@@ -218,14 +231,6 @@ func begin(dir *os.Root, name string) (*os.File, string, error) {
 	}
 }
 
-func lock(f *os.File) error {
-	for {
-		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != syscall.EINTR {
-			return err
-		}
-	}
-}
-
 // still reports whether f is still the file of that name. Nobody removes the file once it is locked, so the answer then holds.
 func still(dir *os.Root, at string, f *os.File) (bool, error) {
 	named, err := dir.Lstat(at)
@@ -245,9 +250,9 @@ func still(dir *os.Root, at string, f *os.File) (bool, error) {
 // sync is a variable so that a test can see that it is called, and let it fail.
 var sync = (*os.File).Sync
 
-// syncDir writes the names in a directory to the disk, so that they too survive a loss of power. Some file systems cannot do
+// syncNames writes the names in a directory to the disk, so that they too survive a loss of power. Some file systems cannot do
 // that for a directory, and answer EINVAL or that it is not supported. No caller could change that, so it is no error.
-func syncDir(d *os.File) error {
+func syncNames(d *os.File) error {
 	err := sync(d)
 	if errors.Is(err, syscall.EINVAL) || errors.Is(err, errors.ErrUnsupported) {
 		return nil

@@ -83,6 +83,7 @@ func TestRefused(t *testing.T) {
 			"has an unknown field: line 3: /zz: " + head + "apiVersion, fish, kind, litres, names, small"},
 		{headText + "fish:\n  a/b:\n    fans: 1\n", errUnknown,
 			"has an unknown field: line 5: /fish/a~1b/fans: " + head + "fed, fins"},
+		{headText + "fish: {\"a\\nb\": {fans: 1}}\n", errUnknown, `line 3: /fish/"a\nb"/fans: ` + head},
 		{headText + "litres: 1\nlitres: 2\n", errTwice, "has a duplicate key: line 4: /litres: it is on line 3 too"},
 		{headText + "fish: {a: {}, a: {}}\n", errTwice, "has a duplicate key: line 3: /fish/a: it is on line 3 too"},
 		{headText + "litres: many\n", errType,

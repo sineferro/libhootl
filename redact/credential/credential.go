@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sineferro/libhootl/redact/credential/internal/hook"
+	"github.com/sineferro/libhootl/redact/texturl"
 )
 
 // read tells a test how many bytes are read, so that it can hold the work to the length of the input.
@@ -45,8 +46,9 @@ func Challenge(name string) bool {
 }
 
 // RedactHeader returns the value v of the header name as it may be shown. If the whole value is a credential, one redaction
-// replaces it. If the header is a challenge, RedactChallenge redacts it. All other values stay as they are, and so does a value
-// that is already a redaction. extra names more headers whose whole value is a credential.
+// replaces it. If the header is a challenge, RedactChallenge redacts it. In any other, such as Location or Link, the logins of
+// URLs are redacted, and what may be of one, and the value of a query that holds a URL with a login. The rest stays, such as a
+// token in a query, and so does what is already a redaction. extra names more headers whose whole value is a credential.
 func RedactHeader(name, v string, extra []string) string {
 	switch {
 	case Marked(v):
@@ -54,14 +56,60 @@ func RedactHeader(name, v string, extra []string) string {
 		return Redaction(len(v))
 	case Challenge(name):
 		v, _, _ = RedactChallenge(name, v)
+	default:
+		return redactLogins(name, v)
 	}
 	return v
 }
 
+// authorities are the headers that hold a host alone, before which a login may stand.
+var authorities = []string{"Host", "X-Forwarded-Host"}
+
+func redactLogins(name, v string) string {
+	if slices.ContainsFunc(authorities, func(h string) bool { return strings.EqualFold(h, name) }) {
+		return strings.TrimPrefix(redactURLs("//"+v), "//")
+	}
+	return redactURLs(v)
+}
+
+func redactURLs(v string) string {
+	var b strings.Builder
+	last := 0
+	for p := range texturl.In(v) {
+		if holdsLogin(p, v, maxWithin) {
+			b.WriteString(v[last:p.Start])
+			b.WriteString(Redaction(p.End - p.Start))
+			last = p.End
+		}
+	}
+	b.WriteString(v[last:])
+	return b.String()
+}
+
+// maxWithin is how many URLs are read that each stand in the query of the one before.
+const maxWithin = 3
+
+// holdsLogin says whether the part p of v may be of a login, or is the value of a query with a URL that has one.
+func holdsLogin(p texturl.Part, v string, within int) bool {
+	switch p.Kind {
+	case texturl.User, texturl.Password, texturl.Unclear:
+		return true
+	case texturl.Value:
+		in := p.Value(v)
+		for q := range texturl.In(in) {
+			if within > 0 && holdsLogin(q, in, within-1) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Secrets returns the credentials in the value v of the header name, so that a Scrub can remove them from other places too. These
 // are a token, the part of Authorization after its scheme, the values of cookies, and of a challenge the nonce, the opaque and
-// the token68. The attributes of a cookie and the other parameters of a challenge, such as the realm, are not credentials. A
-// value that is a redaction has none. extra names more headers whose whole value is a credential.
+// the token68. In any other header, such as Location, they are the passwords of its URLs. The attributes of a cookie and the
+// other parameters of a challenge, such as the realm, are not credentials. A value that is a redaction has none. extra names more
+// headers whose whole value is a credential.
 func Secrets(name, v string, extra []string) []string {
 	switch {
 	case Marked(v) || v == "":
@@ -86,7 +134,13 @@ func Secrets(name, v string, extra []string) []string {
 	case Header(name, extra):
 		return []string{v}
 	}
-	return nil
+	var out []string
+	for p := range texturl.In(v) {
+		if p.Kind == texturl.Password {
+			out = append(out, p.Value(v))
+		}
+	}
+	return out
 }
 
 func cookieValue(out []string, pair string) []string {

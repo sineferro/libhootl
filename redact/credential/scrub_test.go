@@ -413,7 +413,7 @@ func (n naive) longest() int {
 
 // naiveScrub is body with each run of overlapping occurrences of needles replaced by one redaction.
 func naiveScrub(needles []naive, body string) string {
-	var spans []span
+	var spans []Span
 	all := cells(body, 0)
 	for i := range len(body) {
 		for _, n := range needles {
@@ -421,20 +421,20 @@ func naiveScrub(needles []naive, body string) string {
 				continue
 			}
 			if ends := n.ends(all[i:]); len(ends) > 0 {
-				spans = append(spans, span{i, i + slices.Max(ends)})
+				spans = append(spans, Span{i, i + slices.Max(ends)})
 			}
 		}
 	}
-	slices.SortFunc(spans, func(a, b span) int { return a.start - b.start })
+	slices.SortFunc(spans, func(a, b Span) int { return a.Start - b.Start })
 	var out strings.Builder
 	at := 0
 	for i := 0; i < len(spans); {
 		u := spans[i]
-		for i++; i < len(spans) && spans[i].start < u.end; i++ {
-			u.end = max(u.end, spans[i].end)
+		for i++; i < len(spans) && spans[i].Start < u.End; i++ {
+			u.End = max(u.End, spans[i].End)
 		}
-		out.WriteString(body[at:u.start] + Redaction(u.end-u.start))
-		at = u.end
+		out.WriteString(body[at:u.Start] + Redaction(u.End-u.Start))
+		at = u.End
 	}
 	return out.String() + body[at:]
 }

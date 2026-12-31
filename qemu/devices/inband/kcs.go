@@ -29,7 +29,6 @@ var errState = fmt.Errorf("%w: the channel is not in the state of the step", Err
 const (
 	stepTime = 5 * time.Second // for the controller to take or give one byte, or to start its answer
 	aborts   = 2               // how often a message is started again
-	kcsPoll  = 10 * time.Millisecond
 )
 
 // The control codes, written to the command register.
@@ -52,22 +51,6 @@ const (
 	stateRead  = 1
 	stateWrite = 2
 )
-
-type register int
-
-// The registers of a channel, by their names in QEMU.
-const (
-	idr register = iota // what the server writes
-	odr                 // what the controller writes
-	str                 // the status
-)
-
-// registers are the three registers of one channel. Any error ends the message.
-type registers interface {
-	get(ctx context.Context, r register) (uint32, error)
-	// set writes a register. The server writes str first, to say whether a control code follows, and then idr.
-	set(ctx context.Context, r register, v uint32) error
-}
 
 // KCS is a KCS channel of an emulated Aspeed controller. Monitor and Channel are required. A channel carries one message at a
 // time, so do not use it from several goroutines at once.
@@ -113,17 +96,7 @@ func (k *KCS) over(ctx context.Context, regs registers, m Message) (ipmi.Answer,
 			out, err = h.exchange(ctx, message)
 		}
 	}
-	switch {
-	case errors.Is(err, ErrStalled) || ctx.Err() != nil && errors.Is(err, ctx.Err()):
-		return ipmi.Answer{}, stalled(ctx, h.took)
-	case err != nil:
-		return ipmi.Answer{}, err
-	}
-	answer, err := m.ParseAnswer(out)
-	if err != nil {
-		return ipmi.Answer{}, ErrRules
-	}
-	return answer, nil
+	return m.answered(ctx, out, err, h.took)
 }
 
 // wait polls the status until ok returns true for it. It fails with ErrStalled after stepTime.
@@ -134,23 +107,15 @@ func (h *kcsMessage) wait(ctx context.Context, ok func(uint32) bool) (uint32, er
 func (h *kcsMessage) waitWithin(ctx context.Context, d time.Duration, ok func(uint32) bool) (uint32, error) {
 	step, cancel := clock.WithTimeout(ctx, h.clk, d)
 	defer cancel()
-	for {
-		if step.Err() != nil {
-			return 0, ErrStalled
-		}
-		s, err := h.regs.get(ctx, str)
-		if err != nil || ok(s) {
-			return s, err
-		}
-		_ = clock.Wait(step, h.clk, kcsPoll)
-	}
+	return poll(ctx, step, h.clk, h.regs, str, ok)
 }
 
 func stateOf(s uint32) uint32 { return s >> stateShift & 3 }
 
 func inputTaken(s uint32) bool { return s&ibf == 0 }
 
-// send waits until the controller has taken the last byte, and writes the next.
+// send waits until the controller has taken the last byte, and writes the next. The status goes first, to say whether a control
+// code follows.
 func (h *kcsMessage) send(ctx context.Context, command bool, b byte) error {
 	if _, err := h.wait(ctx, inputTaken); err != nil {
 		return err

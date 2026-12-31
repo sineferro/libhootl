@@ -339,13 +339,11 @@ func (c *Client) alive() bool {
 	if err != nil {
 		return false
 	}
-	var peek error
-	if err := rc.Control(func(fd uintptr) {
-		_, _, peek = syscall.Recvfrom(int(fd), make([]byte, 1), syscall.MSG_PEEK|syscall.MSG_DONTWAIT)
-	}); err != nil {
+	var found error
+	if err := rc.Control(func(fd uintptr) { found = peek(fd) }); err != nil {
 		return false
 	}
-	return errors.Is(peek, syscall.EAGAIN)
+	return errors.Is(found, syscall.EAGAIN)
 }
 
 // Close closes the connection if one is open. The Client can be used again.

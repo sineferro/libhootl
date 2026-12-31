@@ -7,16 +7,18 @@ of the device. The program and QEMU talk over a unix socket. For some devices th
 |---|---|---|---|
 | A PCI Express card in a server | `pcie/vfiouser` | `vfio-user-pci` | Your program |
 | A sensor, an EEPROM or another part on an I2C bus of a management controller | `qemu/devices/i2c` | `i2c-extern` | QEMU |
+| A CPLD or another part on an SPI bus of a management controller | `qemu/devices/spi` | `ssi-extern` | QEMU |
 | A device whose firmware the controller updates by PLDM | `qemu/devices/pldm` | `i2c-extern` and `i2c-extern-controller` | QEMU |
 | To read and write such a bus as a second master | `qemu/devices/i2c` | `i2c-extern-controller` | QEMU |
 | The server's chipset on the eSPI bus of an AST2600 | `qemu/devices/espi` | `espi-extern` | QEMU |
-| To send IPMI to a controller as its server does | `qemu/devices/inband` | `i2c-extern-controller` for SSIF, none for KCS | QEMU |
+| To send IPMI to a controller as its server does | `qemu/devices/inband` | `i2c-extern-controller` for SSIF, none for KCS and BT | QEMU |
 | To answer the IPMI of a server as its controller | `qemu/devices/inband` | `ipmi-bmc-extern` | QEMU |
 | To control QEMU itself | `qemu/qmp` | None: it is the monitor | QEMU |
 
 `i2c-extern`, `i2c-extern-controller` and `espi-extern` are in the builds of
-[qemu-build](https://github.com/sineferro/qemu-build), and in no release of QEMU. `espi-extern` is there
-from 11.2.0-sineferro-4 on. The others need only QEMU: `vfio-user-pci` is there from 10.1 on, on Linux.
+[qemu-build](https://github.com/sineferro/qemu-build), and in no release of QEMU. `espi-extern` is there from 11.2.0-sineferro-4
+on. `ssi-extern` is there from 11.2.0-sineferro-6 on, and so is what BT needs. The others need only QEMU: `vfio-user-pci`
+is there from 10.1 on, on Linux.
 
 ## A PCI Express card
 
@@ -62,6 +64,42 @@ Close the connection to end `Serve`. Each part has a device and a socket of its 
 firmware reads the new value the next time that it asks. A `Device` of your own must answer at once from what it holds, because
 QEMU stops the whole machine until it does.
 
+An EEPROM of 512, 1024 or 2048 bytes answers at 2, 4 or 8 addresses that follow one another. Give each a device of QEMU's, and
+serve what `Addresses` returns, in that order.
+
+## A part on an SPI bus
+
+```
+  -chardev socket,id=cpld,path=cpld.sock,server=on,wait=off \
+  -device ssi-extern,chardev=cpld,bus=ssi.1,cs=0
+```
+
+The machine may have put a flash chip at that chip select already. Those of an AST2600 leave them all out with `-nodefaults`,
+and then need a `-device` for each flash chip that is wanted. Over TCP instead of a unix socket, give the chardev `nodelay=on`,
+or a transfer can take some 40 ms.
+
+A part with registers needs no code. Say which commands read and write, how many bytes an address has, and which registers there
+are, with the bits that the firmware can change:
+
+```go
+part, err := spi.NewRegisters(
+	spi.Layout{Read: 0x52, Write: 0x57, Address: 1, Dummy: 1},
+	map[uint32]spi.Register{0x00: {Value: 0x2a}, 0x01: {Writable: 0x01}, 0x02: {}},
+	func(address uint32, value byte) { writes <- write{address, value} })
+```
+
+Serve it as a part on an I2C bus, with `spi.Serve`. If a register follows something else, such as the power, call `Set` each
+time that this changes, or `SetBits` if the firmware writes other bits of the same register. The function is called at each
+write of the firmware, while the machine stands still, with QEMU's monitor. So hand on what takes time or asks the monitor, and
+give the channel here room.
+
+A part whose transactions have another form is a `spi.Device` of your own. The two ends of an SPI bus send at the same time, so
+`Exchange` returns its byte before the part can act on the one that came. For a flash chip, take one of QEMU's own.
+
+If the connection ends, connect again and call `Serve` again. QEMU sees the new connection when the controller next selects the
+part. Until then the firmware reads the `idle-value` of the device, 0 by default. Give it the `Idle` of the part, or 0xff where
+the board pulls the line up.
+
 ## A device with firmware
 
 A device that speaks PLDM needs two of QEMU's devices on one bus, because over MCTP it answers by a write of its own:
@@ -90,6 +128,16 @@ firmware sees the wires change in the order of a real chipset. Call `Settle` bef
 that the wires show each. When the connection ends, connect again and call `Serve` again. Messages that were on their way are sent
 again. Of the power, the firmware sees only the state that holds then.
 
+`Send` sends the firmware an out-of-band message, and returns once that has it in a buffer. The bytes are those of an SMBus write.
+This one is for the target `0x0e`, with the command `0x30` and two bytes, of which the first is the address of the sender:
+
+```go
+err := host.Send(ctx, []byte{0x0e, 0x30, 2, 0x03, 0x01})
+```
+
+The bus has checksums of its own, so none is needed here. What the firmware sends comes to `Config.Answer`, except for the
+questions that every chipset answers. That may be the answer to a `Send`, or a request, whose answer the function returns.
+
 ## The controller of a server
 
 Start QEMU with `-chardev socket,id=bmc,path=bmc.sock,server=on,wait=off -device ipmi-bmc-extern,id=bmc0,chardev=bmc -device
@@ -108,7 +156,7 @@ with your program. For the systems that are not Linux, call `group.Reaper` first
 
 ## Without a QEMU
 
-Most tests of a device need none. A `vfiouser.Function` can be read and written directly, a part on a bus is served on one end of
-a `net.Pipe` while an `i2c.Controller` holds the other, and `qemu/devices/espi/espitest` stands for QEMU and the firmware.
-`qemu/devices/inband/inbandtest` stands for a server that asks its controller. The tests in
-[qemu/e2e](../../qemu/e2e) then show that a real QEMU agrees.
+Most tests of a device need none. A `vfiouser.Function` can be read and written directly, a part on a bus is served on one end
+of a `net.Pipe` while an `i2c.Controller` holds the other, a test calls the methods of a part on an SPI bus itself, and
+`qemu/devices/espi/espitest` stands for QEMU and the firmware. `qemu/devices/inband/inbandtest` stands for a server that asks
+its controller. The tests in [qemu/e2e](../../qemu/e2e) then show that a real QEMU agrees.

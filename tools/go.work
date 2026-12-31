@@ -1,0 +1,9 @@
+go 1.27
+
+use (
+	.
+	..
+)
+
+// Go looks up the version that go.mod names even here, and before its release that is nowhere to be had.
+replace github.com/sineferro/libhootl v0.3.0 => ..

@@ -43,13 +43,19 @@ var notOnThePage = map[string]string{
 	"ipmi.maxVLAN":          "Ethernet",
 	"pci.maxNode":           "Linux",
 	"pci.maxWidth":          "PCI Express",
+	"texturl.maxAnnotation": "the length of a word",
+	"texturl.maxFilled":     "the length of what stands for a part",
+	"texturl.maxPort":       "TCP",
 	"records.maxFRU":        "IPMI",
 	"records.maxMinute":     "IPMI",
 	"records.maxRecord":     "IPMI",
 	"records.MaxText":       "IPMI",
 	"records.maxUnits":      "IPMI",
+	"replace.maxColumn":     "the tools that write dumps",
+	"replace.maxEntity":     "the length of an escape",
 	"rmcp.MaxSOL":           "IPMI",
 	"rmcp.MaxSOLData":       "IPMI",
+	"textpair.maxReading":   "how much of a line may be one value",
 	"unixsocket.MaxPath":    "the kernel",
 	"wholefile.maxName":     "the file system",
 	"vfiouser.maxMessage":   "vfiouser.MaxTransfer, with the head of a message",
@@ -106,6 +112,9 @@ func TestBounds(t *testing.T) {
 func constants(t *testing.T) map[string]string {
 	all := map[string]string{}
 	err := filepath.WalkDir(".", func(path string, e fs.DirEntry, err error) error {
+		if path == "tools" { // another module
+			return filepath.SkipDir
+		}
 		if err != nil || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return err
 		}

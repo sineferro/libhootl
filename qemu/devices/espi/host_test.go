@@ -415,6 +415,10 @@ func (c calling) Handle(ctx context.Context, r slog.Record) error {
 	return c.Handler.Handle(ctx, r)
 }
 
+func loggingTo(do func()) *slog.Logger {
+	return slog.New(calling{slog.NewTextHandler(io.Discard, nil), do})
+}
+
 // The functions of a Config may call the Host that calls them.
 func TestFunctionsCallTheHost(t *testing.T) {
 	w, b := newWired(t), espitest.NewBus(7)
@@ -532,6 +536,8 @@ func FuzzHost(f *testing.F) {
 				w.h.end()
 				w.h.begin()
 				waiting = [channels]int{}
+			case 5:
+				w.h.queue(note(act))
 			}
 			m, err := readFrame(in)
 			if err == nil {

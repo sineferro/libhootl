@@ -175,12 +175,12 @@ func (x *again) fragments(pieces []piece) {
 	w.reset(f)
 	defer w.tell()
 	for i, pc := range pieces {
-		met := span{start: pc.start} // the matches that end here all hold the start of this piece, so their union is one span
+		met := Span{Start: pc.start} // the matches that end here all hold the start of this piece, so their union is one span
 		if pc.n >= 0 {
 			n := int(min(pc.n, int64(x.s.wildest)))
 			for k := 0; k < n && len(w.now) > 0; k++ {
 				if w.pass(0, true); w.ended >= 0 {
-					met = span{min(met.start, w.ended), pc.start + 1}
+					met = Span{min(met.Start, w.ended), pc.start + 1}
 				}
 			}
 			read(len(x.s.wild))
@@ -203,7 +203,7 @@ func (x *again) fragments(pieces []piece) {
 				c := x.in[at]
 				w.pass(c, false)
 				if w.ended >= 0 && w.ended < pc.start {
-					met = span{min(met.start, w.ended), at + 1}
+					met = Span{min(met.Start, w.ended), at + 1}
 				}
 				if at >= tail && f.first[c] {
 					for _, k := range f.starts[c] {
@@ -214,27 +214,27 @@ func (x *again) fragments(pieces []piece) {
 				}
 			}
 		}
-		if met.end > 0 {
+		if met.End > 0 {
 			x.note(pieces[:i+1], met)
 		}
 	}
 }
 
 // note notes the fragments of a match, which ends in the last of pieces.
-func (x *again) note(pieces []piece, met span) {
+func (x *again) note(pieces []piece, met Span) {
 	for _, pc := range slices.Backward(pieces) {
-		if pc.end <= met.start {
+		if pc.end <= met.Start {
 			break
 		}
 		if pc.n >= 0 {
 			continue
 		}
-		if met.start < pc.start {
+		if met.Start < pc.start {
 			at := x.base + int64(pc.start)
-			x.lefts[at] = max(x.lefts[at], int64(min(met.end, pc.end)-pc.start))
+			x.lefts[at] = max(x.lefts[at], int64(min(met.End, pc.end)-pc.start))
 		}
-		if met.end > pc.end {
-			at, start := x.base+int64(pc.end), x.base+int64(max(met.start, pc.start))
+		if met.End > pc.end {
+			at, start := x.base+int64(pc.end), x.base+int64(max(met.Start, pc.start))
 			if old, ok := x.rights[at]; !ok || start < old {
 				x.rights[at] = start
 			}

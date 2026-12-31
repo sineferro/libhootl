@@ -4,7 +4,8 @@
 // firmware, as espi.Host sees it.
 //
 // Make one with NewBus, and have it Listen at the path where the program connects to QEMU. Then let the program change the
-// server's power, and use Await with Up, Edges or Wires to see what arrives. Send and Access make requests of the firmware.
+// server's power, and use Await with Up, Edges or Wires to see what arrives. Send and Access make requests of the firmware, and
+// Answers has the messages that it was sent.
 package espitest
 
 import (
@@ -50,6 +51,8 @@ type Bus struct {
 	more     chan struct{}
 	deaf     bool // the firmware acknowledges no warning
 	unready  bool
+	full     bool   // the firmware has no buffer for an OOB packet
+	held     []byte // the message that waits for one, or nil
 	hellos   int
 	told     int  // the messages of wires that the host sent
 	mute     bool // the emulator says nothing
@@ -69,6 +72,34 @@ func (b *Bus) Mute() { b.mu.Lock(); b.mute = true; b.mu.Unlock() }
 
 // Unready makes the firmware not ready for any channel, until Ready or Restart.
 func (b *Bus) Unready() { b.mu.Lock(); b.unready = true; b.mu.Unlock() }
+
+// Fill leaves the firmware without a buffer for OOB packets, until Drain. The next packet waits, and the host is not told that
+// it was taken.
+func (b *Bus) Fill() { b.mu.Lock(); b.full = true; b.mu.Unlock() }
+
+// Drain gives the firmware its buffers back.
+func (b *Bus) Drain() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.full = false
+	if b.held != nil {
+		b.receive(b.held, 0)
+	}
+}
+
+// Held reports whether a packet waits for a buffer of the firmware.
+func (b *Bus) Held() bool { b.mu.Lock(); defer b.mu.Unlock(); return b.held != nil }
+
+// receive takes an OOB message, or throws it away if lost is 1. The caller holds the lock.
+func (b *Bus) receive(body []byte, lost byte) {
+	b.held = nil
+	b.taken[oob]++
+	if lost == 0 {
+		b.answers = append(b.answers, body[4:])
+	}
+	b.send('K', append([]byte{2, lost}, body[:4]...))
+	b.changed()
+}
 
 func (b *Bus) changed() {
 	close(b.more)
@@ -176,7 +207,7 @@ func (b *Bus) met(kind byte, body []byte) bool {
 				again = again || c == flash && b.asked != nil
 			}
 		}
-		b.waiting = [2]bool{}
+		b.waiting, b.held = [2]bool{}, nil
 		b.tellState()
 		if again {
 			b.ask()
@@ -195,12 +226,12 @@ func (b *Bus) met(kind byte, body []byte) bool {
 			b.wire(body[i], body[i+1])
 		}
 	case 'O':
-		if binary.LittleEndian.Uint32(body) != b.taken[oob]+1 {
+		if b.held != nil || binary.LittleEndian.Uint32(body) != b.taken[oob]+1 {
 			return false
 		}
-		b.taken[oob]++
-		b.answers = append(b.answers, body[4:])
-		b.send('K', append([]byte{2, 0}, body[:4]...))
+		if b.held = body; !b.full {
+			b.receive(body, 0)
+		}
 	case 'F':
 		if binary.LittleEndian.Uint32(body) != b.taken[flash]+1 || b.regs[0x40]&(enable|ofBMC) != enable {
 			return false
@@ -267,6 +298,9 @@ func (b *Bus) Restart() {
 	b.unready = false
 	b.asked = nil
 	b.tellState()
+	if b.held != nil {
+		b.receive(b.held, 1)
+	}
 	b.changed()
 }
 

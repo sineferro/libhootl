@@ -53,12 +53,18 @@ func (c *Common) Add(secret string) { c.forms.secret(secret) }
 
 // String returns v with all secrets replaced.
 func (c *Common) String(v string) string {
+	return redactSpans(v, c.Find(v))
+}
+
+// Find returns the places of the secrets in text that String writes a redaction for, in order and apart. It changes nothing
+// there.
+func (c *Common) Find(text string) []Span {
 	if len(c.forms.texts) == 0 {
-		return v
+		return nil
 	}
 	at := c.start()
-	out, _ := c.cut(nil, []byte(v), &at, io.EOF)
-	return string(out)
+	out, _ := c.find([]byte(text), &at, io.EOF)
+	return out
 }
 
 // Reader returns a reader of r with all secrets replaced. Redactions in r stay as they are. If r fails, the last bytes are
@@ -102,9 +108,16 @@ func (x *commoned) Read(p []byte) (int, error) {
 // ahead is how many bytes decide what is done at a place: a form or a redaction, and the longest word of JSON after.
 func (c *Common) ahead() int { return max(c.forms.longest, maxMarker) + len("false") }
 
-// cut appends to dst b with its secrets replaced, as far as b decides: to its end once end says how the input ended. It
-// returns dst and how much of b it took.
+// cut appends to dst b with its secrets replaced, as far as b decides, and says how much of b it took.
 func (c *Common) cut(dst, b []byte, at *place, end error) ([]byte, int) {
+	spans, took := c.find(b, at, end)
+	return appendRedacted(dst, b[:took], spans), took
+}
+
+// find is where in b its secrets stand, as far as b decides: to its end once end says how the input ended. It says how much of
+// b it read, and at is there then.
+func (c *Common) find(b []byte, at *place, end error) ([]Span, int) {
+	var out []Span
 	upto := len(b)
 	if end == nil {
 		upto = max(0, len(b)-c.ahead()+1)
@@ -112,30 +125,27 @@ func (c *Common) cut(dst, b []byte, at *place, end error) ([]byte, int) {
 	i := 0
 	var w walk
 	for i < upto {
-		n, drop := 1, false
+		n := 1
 		if b[i] == '<' {
 			n = max(1, MarkedAt(string(b[i:min(len(b), i+maxMarker)])))
 		}
 		if n > 1 {
 			at.passMarker()
-		} else {
-			at.look(b[i:])
-			if m := c.match(b[i:], at, end, &w); m > 0 {
-				n, drop = m, true
-			}
-			for k := i; k < i+n; k++ {
-				at.look(b[k:])
-				at.pass(b[k])
-			}
+			i += n
+			continue
 		}
-		if drop {
-			dst = append(dst, Redaction(n)...)
-		} else {
-			dst = append(dst, b[i:i+n]...)
+		at.look(b[i:])
+		if m := c.match(b[i:], at, end, &w); m > 0 {
+			n = m
+			out = append(out, Span{i, i + n})
+		}
+		for k := i; k < i+n; k++ {
+			at.look(b[k:])
+			at.pass(b[k])
 		}
 		i += n
 	}
-	return dst, i
+	return out, i
 }
 
 // match is the length of the form to replace that b starts with, or, at an unclean end, of the start of one; 0 for none. A b

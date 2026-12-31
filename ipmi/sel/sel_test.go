@@ -41,6 +41,28 @@ func TestEvent(t *testing.T) {
 	}
 }
 
+// The records are worked out by hand from the tables of the IPMI specification: a temperature of half a degree a step passes 90
+// at 95, and is back at 61.5.
+func TestCrossing(t *testing.T) {
+	t.Parallel()
+	sensor := sel.Event{Generator: 0x0020, SensorType: 1, SensorNumber: 0x30}
+	up, back := sensor.Crossing(4, 190, 180).Record(), sel.Event{Generator: 0x0020, SensorType: 1, SensorNumber: 0x30,
+		Deassert: true}.Crossing(4, 123, 180).Record()
+	at := time.Date(2026, 3, 4, 12, 0, 5, 0, time.UTC)
+	up, back = up.Logged(1, at), back.Logged(2, at.Add(61*time.Second))
+	if got, want := fmt.Sprintf("%x %x", up, back),
+		"010002c51ea869200004013001"+"59beb4 "+"020002021fa8692000040130"+"81597bb4"; got != want {
+		t.Errorf("the records are\n%s, want\n%s", got, want)
+	}
+	for threshold, want := range []string{"Lower Non-critical - going low", "Lower Critical - going low",
+		"Lower Non-recoverable - going low", "Upper Non-critical - going high", "Upper Critical - going high",
+		"Upper Non-recoverable - going high"} {
+		if got := sensor.Crossing(threshold, 1, 2); got.EntryCode() != want || got.Data[0]>>4 != 5 {
+			t.Errorf("threshold %d is %q with the data %x, want %q", threshold, got.EntryCode(), got.Data, want)
+		}
+	}
+}
+
 // A record is logged under an id and a time of the log's own, whatever it came with, and is an event's by its type alone.
 func TestLogged(t *testing.T) {
 	t.Parallel()

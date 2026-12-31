@@ -12,6 +12,7 @@ package program
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -148,7 +149,8 @@ func Main(root *cobra.Command, stamp string) int {
 // instead of killing the process. Call it in a command that serves. It does not change the programs that this process starts.
 func OutliveReaders() { signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE) }
 
-// Run runs the command line args, prints an error to stderr, and returns the exit code. Tests call it in place of Main.
+// Run runs the command line args, prints an error to stderr, and returns the exit code. Tests call it in place of Main. A command
+// that returns the error of its context once ctx has ended was interrupted. It is no internal error.
 func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr io.Writer) exitcode.Code {
 	began := false
 	for _, c := range All(root) {
@@ -167,6 +169,9 @@ func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr
 		return exitcode.Done
 	case !began: // Cobra refused the command line
 		err = exitcode.Usage.Of(fmt.Errorf("%w\nsee %s --help", err, c.CommandPath()))
+	case exitcode.Of(err) == exitcode.Internal && ctx.Err() != nil &&
+		(errors.Is(err, context.Canceled) || errors.Is(err, context.Cause(ctx))):
+		err = exitcode.Interrupted.Of(errors.New("interrupted"))
 	case exitcode.Of(err) == exitcode.Internal:
 		err = fmt.Errorf("internal error: %w", err)
 	}

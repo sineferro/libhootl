@@ -1,4 +1,4 @@
-names.txt, properties.txt and messages.txt are made from this release by internal/generate:
+names.txt, properties.txt, messages.txt and events.txt are made from this release by internal/generate:
 
 DMTF Redfish-Publications 2026.2 (DSP8010 schemas, DSP8011 registries)
 commit  4f81814e399213c9055863ddaff42791c6b3706a
