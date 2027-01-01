@@ -2,10 +2,13 @@
 
 <img src="docs/libhootl.svg" alt="" width="150" align="right">
 
-[![ci][ci badge]][ci] [![release][release badge]][releases] [![tools][tools badge]][tools releases]
+[![ci][ci badge]][ci]
+[![Belfry Nightly][nightly badge]][nightly] [![release][release badge]][releases] [![tools][tools badge]][tools releases]
 
 [ci badge]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml?query=branch%3Amain
+[nightly badge]: https://github.com/sineferro/belfry/actions/workflows/nightly.yml/badge.svg?branch=main
+[nightly]: https://github.com/sineferro/belfry/actions/workflows/nightly.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/libhootl
 [releases]: https://github.com/sineferro/libhootl/releases
 [tools badge]: https://img.shields.io/github/v/release/sineferro/libhootl?filter=tools%2F*&label=Tools%20Release
