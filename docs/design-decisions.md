@@ -114,6 +114,21 @@ machine.
 to wait, what is no answer. Which calls there are is said by the program's own package on it. A client made from the OpenAPI
 document would have to be made anew for each release, and refuse what the release before did not know.
 
+**What another program drives is told each thing once.** A parent cannot know whether its message was lost or only the answer. So
+it sends the same again, and by the number in it `api/driven` gives the same answer without doing it twice.
+
+**A driven time never goes back.** A parent that slows the time down is heard a little late, and by then the simulator is ahead.
+To set it back would have events come before their causes, and to let it go on from there would add a little at each change, for
+good. So it stands until the line has reached it. Only the first line sets the time as it likes, and what waits has as long left
+as it had: a simulator begins with the time of the computer, which means nothing to a parent whose own time begins in another
+year.
+
+**A message with a wrong number is no sign of the parent.** It is from a parent of another run, and what the simulator was told
+last is as old as before. Any other counts as it arrives and until it is answered: a parent whose message waits is there.
+
+**A hold has an ID.** It ends by itself, since who took it may be gone. Without an ID a parent that was slow would take a snapshot
+under a hold that is over, or under somebody else's, and believe that all its snapshots are of one instant.
+
 **A doubt does not end by itself.** `api/validity` keeps each reason why a result may be worth nothing. It goes when an operator
 accepts it, who has to name the event that raised it, or when the program replaces the state that it was about.
 

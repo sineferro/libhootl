@@ -59,6 +59,7 @@ var Last = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
 
 var (
 	errScale   = errors.New("clock: a scale out of range")
+	errBegin   = errors.New("clock: a time to begin at that is past year 9999")
 	errAdvance = errors.New("clock: an advance that is not a forward step within year 9999")
 )
 
@@ -166,6 +167,26 @@ func (n *Scaled) Advance(d time.Duration) error {
 	n.anchor()
 	if target.After(n.from) {
 		n.from = target
+	}
+	due := n.rearm()
+	n.mu.Unlock()
+	fire(due)
+	return nil
+}
+
+// Begin sets the clock to at, before or after its time, for when what it has shown so far counts for nobody. No time passes by
+// it: a pending timer has as long left as it had, also one that was armed for an instant. It returns an error and changes nothing
+// if at is after Last.
+func (n *Scaled) Begin(at time.Time) error {
+	if at.After(Last) {
+		return errBegin
+	}
+	n.mu.Lock()
+	n.anchor()
+	was := n.from
+	n.from = at.UTC()
+	for t := range n.pending {
+		t.due = n.from.Add(t.due.Sub(was))
 	}
 	due := n.rearm()
 	n.mu.Unlock()

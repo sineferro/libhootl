@@ -13,6 +13,7 @@ import (
 var layers = repocheck.Layers{
 	May: map[string][]string{
 		"api/client": {"clock", "clock/duration", "files/bounded"},
+		"api/driven": {"clock", "clock/duration"},
 		"api/endpoint": {"api/operator", "cli/exitcode", "files/reread", "files/secret", "net/httpserver", "net/listen",
 			"net/tlsfiles"},
 		"api/eventlog":      {"clock", "clock/duration", "net/httpserver"},

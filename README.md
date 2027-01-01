@@ -61,6 +61,7 @@ that there are guides, and pages about the whole.
 | `api/endpoint` | Opens the place where a program serves its operator API, from the values of its flags: address, tokens, certificate. Refuses what is not safe, with the shared exit codes, and says for the ready line where the API is |
 | `api/gqlguard` | Answers GraphQL questions, on graph-gophers/graphql-go, and refuses one that goes too deep, visits too much or has too large an answer. Also the form of GraphQL over HTTP |
 | `api/eventlog` | Keeps the newest events of a program under numbers. A client goes on from the last number that it has read, can wait for the next event, and is told when it has missed some |
+| `api/driven` | The rules between a simulator and the program that drives it: numbers by which nothing is done twice, a parent that is missed, a time that goes by a line, a hold for snapshots of one instant |
 | `api/validity` | Keeps the reasons why a run of a program is not valid. Each holds from the event that raised it until an operator who has read that event accepts it |
 
 ## JSON

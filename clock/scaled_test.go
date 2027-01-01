@@ -473,3 +473,42 @@ func TestScaledRounding(t *testing.T) {
 		t.Error("it did not fire a nanosecond later")
 	}
 }
+
+func TestScaledBegins(t *testing.T) {
+	start := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, at := range []time.Time{start.AddDate(-400, 0, 0), start.AddDate(0, 0, 1), start.AddDate(400, 0, 0)} {
+		base := clock.NewDriven(start)
+		n := clock.NewScaled(base)
+		base.Advance(time.Second)
+		waits, until := n.After(2*time.Second), n.NewTimerAt(start.Add(4*time.Second)).C()
+		if err := n.Begin(at); err != nil {
+			t.Fatal(err)
+		}
+		if !n.Now().Equal(at) {
+			t.Errorf("begins at %v, want %v", n.Now(), at)
+		}
+		for _, x := range []struct {
+			c    <-chan time.Time
+			want time.Time
+		}{{waits, at.Add(2 * time.Second)}, {until, at.Add(3 * time.Second)}} {
+			base.Advance(x.want.Sub(n.Now()) - 1)
+			select {
+			case <-x.c:
+				t.Error("fires early")
+			default:
+			}
+			base.Advance(1)
+			select {
+			case due := <-x.c:
+				if !due.Equal(x.want) {
+					t.Errorf("fires at %v, want %v", due, x.want)
+				}
+			default:
+				t.Error("does not fire after as long as it had left")
+			}
+		}
+		if now := n.Now(); n.Begin(clock.Last.Add(1)) == nil || !n.Now().Equal(now) {
+			t.Errorf("begins past the last instant, at %v", n.Now())
+		}
+	}
+}

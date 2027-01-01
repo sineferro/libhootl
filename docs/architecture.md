@@ -30,7 +30,7 @@ form of it.
 
 - `clock` imports no other package of the module, and what waits as a part of a simulation or for a peer takes a `clock.Clock`.
 - `api/endpoint` is the top. It puts tokens, certificates, a listener and a server together, so that a program does not have to.
-- `api/client` does not import `api/operator`, so that who only asks an API gets no huma.
+- `api/client` does not import `api/operator`, so that who only asks an API gets no huma. `api/driven` knows neither.
 - `redfish` does not import `redfish/dmtf`, because its rules hold without the data, which is large.
 - `pcie/vfiouser` imports `pcie/configspace`, and not the other way round. A configuration space can be tested without a
   protocol.
