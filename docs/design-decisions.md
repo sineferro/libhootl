@@ -110,6 +110,10 @@ it has seen all of them.
 visits every part of it many times. A question over a limit is refused as a whole, since half an answer looks like a smaller
 machine.
 
+**A client has one method for each call, and the library the rest.** `api/client` knows how to ask: where a token goes, how long
+to wait, what is no answer. Which calls there are is said by the program's own package on it. A client made from the OpenAPI
+document would have to be made anew for each release, and refuse what the release before did not know.
+
 **A doubt does not end by itself.** `api/validity` keeps each reason why a result may be worth nothing. It goes when an operator
 accepts it, who has to name the event that raised it, or when the program replaces the state that it was about.
 

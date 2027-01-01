@@ -57,6 +57,7 @@ that there are guides, and pages about the whole.
 | Package | What it is for |
 |---|---|
 | `api/operator` | The HTTP API by which a person or a program operates a running program, on huma. It has tokens, also read-only ones, a fixed word for each refusal, acts that can be scheduled, and an OpenAPI document |
+| `api/client` | Asks an operator API at the address that its program prints: token, TLS, limits of time and size, and a refusal as an error with its word. Each program has its own methods on it |
 | `api/endpoint` | Opens the place where a program serves its operator API, from the values of its flags: address, tokens, certificate. Refuses what is not safe, with the shared exit codes, and says for the ready line where the API is |
 | `api/gqlguard` | Answers GraphQL questions, on graph-gophers/graphql-go, and refuses one that goes too deep, visits too much or has too large an answer. Also the form of GraphQL over HTTP |
 | `api/eventlog` | Keeps the newest events of a program under numbers. A client goes on from the last number that it has read, can wait for the next event, and is told when it has missed some |
