@@ -89,8 +89,9 @@ type Config struct {
 	// Refusal is an empty value of the type that Refuse returns, for the document. Its JSON must have the members reason and
 	// detail. nil means the Refusal of this package.
 	Refusal any
-	// Refuse turns an error of a call into the refusal to write. It is not asked for an error that is a Refusal. nil answers with
-	// status 500 and InternalError. The text of the error is then lost, so set Refuse if you want to log it.
+	// Refuse turns an error of a call into the refusal to write. It is not asked for an error that is one already: a Refusal, or
+	// any other huma.StatusError. nil answers with status 500 and InternalError. The text of the error is then lost, so set
+	// Refuse if you want to log it.
 	Refuse func(error) huma.StatusError
 	// Write writes an answer as JSON. nil means encoding/json/v2, with the members of a map in the order of their names.
 	Write func(io.Writer, any) error

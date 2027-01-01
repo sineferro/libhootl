@@ -43,6 +43,8 @@ that is too large is answered with 431.
 | The time for a body | 30 s | `operator.bodyIn` | 408 `too-late` |
 | The time that a client may wait for an event | 1 min | `eventlog.maxWait` | `ErrWait` |
 | Events in one answer, if the client does not say | 1000 | `eventlog.usual` | The client asks again |
+| The bytes of an answer, unless `client.Config` says otherwise | 16 MiB | `client.usualAnswer` | `bounded.ErrTooLong` |
+| The time for a call whose context has no deadline, unless `client.Call` says otherwise | 10 s | `client.usualLimit` | `client.ErrNoAnswer` |
 | The time that calls may still run when the program ends | 2 s | `endpoint.grace` | Their connections are closed |
 
 A question in GraphQL is refused as a whole, with `ErrDeep` for the first of these and `ErrMuch` for the others. The size of an

@@ -2,12 +2,14 @@
 
 <img src="docs/libhootl.svg" alt="" width="150" align="right">
 
-[![ci][ci badge]][ci] [![release][release badge]][releases]
+[![ci][ci badge]][ci] [![release][release badge]][releases] [![tools][tools badge]][tools releases]
 
 [ci badge]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/libhootl
 [releases]: https://github.com/sineferro/libhootl/releases
+[tools badge]: https://img.shields.io/github/v/release/sineferro/libhootl?filter=tools%2F*&label=Tools%20Release
+[tools releases]: https://github.com/sineferro/libhootl/releases?q=tools%2F&expanded=true
 
 Go packages for testing software that manages hardware, without the hardware. HOOTL is short for *hardware out of the loop*.
 
@@ -55,9 +57,12 @@ that there are guides, and pages about the whole.
 | Package | What it is for |
 |---|---|
 | `api/operator` | The HTTP API by which a person or a program operates a running program, on huma. It has tokens, also read-only ones, a fixed word for each refusal, acts that can be scheduled, and an OpenAPI document |
+| `api/client` | Asks an operator API at the address that its program prints: token, TLS, limits of time and size, and a refusal as an error with its word. Each program has its own methods on it |
 | `api/endpoint` | Opens the place where a program serves its operator API, from the values of its flags: address, tokens, certificate. Refuses what is not safe, with the shared exit codes, and says for the ready line where the API is |
 | `api/gqlguard` | Answers GraphQL questions, on graph-gophers/graphql-go, and refuses one that goes too deep, visits too much or has too large an answer. Also the form of GraphQL over HTTP |
+| `api/gqlcall` | The calls by which an operator API is asked in GraphQL, with the moment that an answer is of. Joins `api/operator` and `api/gqlguard` |
 | `api/eventlog` | Keeps the newest events of a program under numbers. A client goes on from the last number that it has read, can wait for the next event, and is told when it has missed some |
+| `api/driven` | The rules between a simulator and the program that drives it: numbers by which nothing is done twice, a parent that is missed, a time that goes by a line, a hold for snapshots of one instant |
 | `api/validity` | Keeps the reasons why a run of a program is not valid. Each holds from the event that raised it until an operator who has read that event accepts it |
 
 ## JSON

@@ -12,9 +12,12 @@ import (
 // package is to get few others with it. The clock is below them all.
 var layers = repocheck.Layers{
 	May: map[string][]string{
+		"api/client": {"clock", "clock/duration", "files/bounded"},
+		"api/driven": {"clock", "clock/duration"},
 		"api/endpoint": {"api/operator", "cli/exitcode", "files/reread", "files/secret", "net/httpserver", "net/listen",
 			"net/tlsfiles"},
 		"api/eventlog":      {"clock", "clock/duration", "net/httpserver"},
+		"api/gqlcall":       {"api/gqlguard", "api/operator", "github.com/danielgtaylor/huma/v2"},
 		"api/gqlguard":      {"github.com/graph-gophers/graphql-go/..."},
 		"api/operator":      {"api/eventlog", "clock/duration", "github.com/danielgtaylor/huma/v2/..."},
 		"api/validity":      {},

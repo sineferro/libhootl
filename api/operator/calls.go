@@ -81,9 +81,9 @@ func Answers[I, O any](do func(context.Context, *I) (*O, error)) Doer {
 	}
 }
 
-// refusal turns an error of a call into the refusal to write. A Refusal is written as it is.
+// refusal turns an error of a call into the refusal to write. One that is a refusal already is written as it is.
 func (a *API) refusal(err error) huma.StatusError {
-	if no, is := errors.AsType[Refusal](err); is {
+	if no, is := errors.AsType[huma.StatusError](err); is {
 		return no
 	}
 	return a.config.Refuse(err)
