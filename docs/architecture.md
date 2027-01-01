@@ -31,6 +31,7 @@ form of it.
 - `clock` imports no other package of the module, and what waits as a part of a simulation or for a peer takes a `clock.Clock`.
 - `api/endpoint` is the top. It puts tokens, certificates, a listener and a server together, so that a program does not have to.
 - `api/client` does not import `api/operator`, so that who only asks an API gets no huma. `api/driven` knows neither.
+- `api/gqlcall` joins `api/operator` and `api/gqlguard`, which do not know each other. An API without questions gets no GraphQL.
 - `redfish` does not import `redfish/dmtf`, because its rules hold without the data, which is large.
 - `pcie/vfiouser` imports `pcie/configspace`, and not the other way round. A configuration space can be tested without a
   protocol.
@@ -39,7 +40,8 @@ form of it.
 - `pcie/pci` and `pcie/configspace` do not import each other. One is what an operating system says of all functions, the other the
   registers of one function.
 - Test helpers are imported by tests, and by one another.
-- Large outside modules have few packages that may import them: huma only `api/operator`, Cobra only `cli/program`. The example
+- Large outside modules have few packages that may import them: huma only `api/operator` and
+  `api/gqlcall`, Cobra only `cli/program`. The example
   imports both, as a program does, and `cmd/release` imports Cobra.
 
 `actions/run-release` is no Go. It knows how a project of `scripts/version.sh` publishes its programs, and how GitHub runs an
@@ -84,6 +86,7 @@ is allowed. A package without an entry fails the test, and so does an entry that
 | You serve | Take |
 |---|---|
 | The API by which your program is operated | `api/operator` for the calls, `api/endpoint` for the place |
+| Questions in GraphQL beside that API | `api/gqlcall`, with a schema of `api/gqlguard` |
 | Another small HTTP API | `net/httpserver`, with `net/listen` for the address |
 | HTTP exactly as some device does | `net/wire`. The limit on a body that a client sends, and the time for it, are yours to set |
 | A protocol of your own on a socket of this computer | `net/unixsocket`, and `listen.Accept` for the loop |

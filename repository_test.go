@@ -17,6 +17,7 @@ var layers = repocheck.Layers{
 		"api/endpoint": {"api/operator", "cli/exitcode", "files/reread", "files/secret", "net/httpserver", "net/listen",
 			"net/tlsfiles"},
 		"api/eventlog":      {"clock", "clock/duration", "net/httpserver"},
+		"api/gqlcall":       {"api/gqlguard", "api/operator", "github.com/danielgtaylor/huma/v2"},
 		"api/gqlguard":      {"github.com/graph-gophers/graphql-go/..."},
 		"api/operator":      {"api/eventlog", "clock/duration", "github.com/danielgtaylor/huma/v2/..."},
 		"api/validity":      {},

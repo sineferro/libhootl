@@ -666,3 +666,20 @@ func FuzzBody(f *testing.F) {
 		}
 	})
 }
+
+// An error that is a refusal already, as one of a package that has calls of its own, needs no Refuse that knows it.
+func TestARefusalOfAnotherType(t *testing.T) {
+	asked := false
+	for name, refuse := range map[string]func(error) huma.StatusError{"without a Refuse": nil,
+		"with one": func(error) huma.StatusError { asked = true; return Refusal{Status: 500, Reason: "other"} }} {
+		h := New(Config{Info: huma.Info{Title: "lamps", Version: "v0"}, Refuse: refuse, Calls: []Call{{
+			Method: "GET", Path: "/a", ID: "a", Do: Does(func(context.Context, *struct{}) error {
+				return fmt.Errorf("x: %w", broken{Reason: "stuck", Lamp: "one"})
+			})}}}).Open()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", "/a", nil))
+		if w.Code != 409 || w.Body.String() != `{"reason":"stuck","lamp":"one"}` || asked {
+			t.Errorf("%s: %d %s, asked %v", name, w.Code, w.Body, asked)
+		}
+	}
+}

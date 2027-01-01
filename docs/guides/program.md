@@ -87,6 +87,7 @@ the first. [Tests of code that waits](tests.md) says more.
 - Tokens that may only read: `Config.ReadOnly` of `operator`, `ReadTokenFile` of `endpoint`, and `Call.Readers` of each call that
   is open to them.
 - A package for the programs that ask it, with a method for each call: `api/client`.
+- Questions in GraphQL about what hangs on what: `gqlcall.Calls`, with a schema of `api/gqlguard`.
 - Another program that drives it, step by step or by a line of time: `api/driven`.
 - The document of the API and the help of the commands as pages: `testing/reference` keeps them equal to the code.
 - Other programs that it starts and ends: `process/group`. If they have to end with yours on every system, call `group.Reaper`
