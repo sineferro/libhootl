@@ -39,11 +39,11 @@ race:
 	set -o pipefail; $(GO) test -race $(asjson) $(TESTFLAGS) ./... $(call keep,race)
 	set -o pipefail; $(TOOLS) test -race $(asjson) $(TESTFLAGS) ./... $(call keep,race-tools)
 
-## e2e: the tests against ipmitool and against the QEMU of the directory LIBHOOTL_QEMU, which fail without them
+## e2e: the tests against ipmitool, the programs of net-snmp and the QEMU of the directory LIBHOOTL_QEMU, which fail without them
 e2e: export LIBHOOTL_E2E := required
 e2e: export LIBHOOTL_QEMU := $(LIBHOOTL_QEMU)
 e2e:
-	$(GO) test -count=1 -timeout 10m ./net/rmcp/e2e ./qemu/e2e
+	$(GO) test -count=1 -timeout 10m ./net/rmcp/e2e ./net/snmp/e2e ./qemu/e2e
 
 ## fuzz: run each fuzz target for FUZZTIME (default 30s); test runs only their seeds
 fuzz:
@@ -88,7 +88,7 @@ archives:
 check: COUNT := 1
 check: lint cross archives test test-action test-clock race
 	@echo 'check: passed. CI also runs, and this did not:'
-	@echo '  make e2e  needs a QEMU and ipmitool'
+	@echo '  make e2e  needs a QEMU, ipmitool and net-snmp'
 	@echo '  actions/run-release, used in a job of GitHub, where make test-action has a stand-in for that'
 
 ## verdict: fail unless each word of RESULTS is success. The job "ci" judges the other jobs so

@@ -166,8 +166,8 @@ part that computed something, or asked another program, would stop the guest's t
 **What is written for others to test with is a package.** `clocktest`, `rmcptest`, `espitest` and their like are public, since who
 builds on a package has to test that.
 
-**The other side is somebody else's program.** `net/rmcp/e2e` talks to ipmitool, and `qemu/e2e` to a QEMU. A client and a server
-from the same code agree on their common mistakes.
+**The other side is somebody else's program.** `net/rmcp/e2e` talks to ipmitool, `net/snmp/e2e` to net-snmp, and `qemu/e2e` to a
+QEMU. A client and a server from the same code agree on their common mistakes.
 
 **What reads bytes from outside is fuzzed.** The seeds are the cases of the tables, and run in each `go test`.
 

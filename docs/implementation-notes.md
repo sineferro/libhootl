@@ -301,6 +301,19 @@ ask a `Format` method of a field that is not exported.
 padding where none is needed, and some write another number of an enterprise into a pong. Each such exception has a comment
 where it is made. Do not add one without.
 
+## SNMP: net/snmp
+
+**Guarantee.** A SET is done as a whole or not at all, and a walk ends.
+
+**How.** The agent asks `View.Check` about all bindings before the commit, and also asks before it whether the answer can be
+sent. A `Next` that does not go forward is answered with `genErr`.
+
+**Trap.** A SET that is done and then answered with `tooBig` looks to the client like one that was not done. So the size is
+looked at first.
+
+**Trap.** Some programs write a number without the leading zero that keeps it positive, such as ff ff ff ff for a Gauge32. It
+is read as meant.
+
 ## A question that is too large: api/gqlguard
 
 **Guarantee.** No question takes long or gets a very large answer.

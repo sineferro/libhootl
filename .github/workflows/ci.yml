@@ -125,12 +125,13 @@ jobs:
           tar -xJf "$archive" -C "$RUNNER_TEMP/qemu" --strip-components=1
           "$RUNNER_TEMP/qemu/bin/qemu-system-x86_64" -version
           "$RUNNER_TEMP/qemu/bin/qemu-system-arm" -version
-      - name: install ipmitool
+      - name: install ipmitool and net-snmp
         if: ${{ !cancelled() }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ipmitool
+          sudo apt-get install -y --no-install-recommends ipmitool snmp
           ipmitool -V
+          snmpget -V
       - if: ${{ !cancelled() }}
         run: make e2e LIBHOOTL_QEMU="$RUNNER_TEMP/qemu/bin"
       - if: ${{ !cancelled() }}

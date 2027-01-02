@@ -116,8 +116,13 @@ A certificate, key or token that is refused while a server runs leaves the last 
 
 | What | At most | Constant | Past it |
 |---|---|---|---|
+| A request | 8192 | `snmp.maxDatagram` | It gets no answer |
+| An answer, unless `Config.MaxAnswer` says otherwise | 1472 | `snmp.defaultMaxAnswer` | A bulk answer is cut, and any other is `tooBig` |
+| The least that `Config.MaxAnswer` may be | 484 | `snmp.minAnswer` | `New` refuses it |
+| The most that `Config.MaxAnswer` may be | 65507 | `snmp.mostAnswer` | `New` refuses it |
+| The bytes of a text in a SET | 1024 | `snmp.maxSetText` | `wrongLength` |
 | The parts of an OID | 128 | `snmp.maxParts` | `ErrValue` from `ParseOID`, and a message with one gets no answer |
-| The bindings of a request | 128 | `snmp.maxBindings` | The message is refused |
+| The bindings of a request | 128 | `snmp.maxBindings` | `tooBig` |
 | The bytes of a length, after the one that says how many | 4 | `snmp.maxLengthBytes` | The message is refused |
 
 ## InfiniBand's cable
