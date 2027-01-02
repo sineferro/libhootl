@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -197,7 +198,8 @@ func run(t *testing.T, program string, who []string, address string, args ...str
 	home := t.TempDir()
 	cmd.Env = []string{"HOME=" + home, "SNMPCONFPATH=" + home, "SNMP_PERSISTENT_DIR=" + home, "MIBS=", "LC_ALL=C"}
 	out, err := cmd.CombinedOutput()
-	return string(out), err
+	// Some releases tell of each directory that they make for their own files.
+	return regexp.MustCompile(`(?m)^Created directory: .*\n`).ReplaceAllString(string(out), ""), err
 }
 
 // outlets is what a walk prints of the outlets, all in the state 1 but those given.
