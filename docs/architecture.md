@@ -19,7 +19,7 @@ libhootl is a set of packages, and no framework. A program takes the ones that i
 | `pcie`, `qemu` | Devices for a virtual machine, the control of QEMU, and how a computer lists its PCI functions | How a kind of device behaves, never which device a machine has |
 | `testing` | Help for tests | Nothing |
 | `tools` | Programs for images of firmware, as a [module of their own](../tools/README.md) | What `firmware` knows |
-| `cmd`, `scripts` | What a project runs to release a program | Nothing |
+| `cmd`, `scripts` | What a project runs to release a program and to time its tests | Nothing |
 | `actions` | What a workflow of GitHub uses | Nothing |
 | `examples` | A small program that is built on the others | |
 
@@ -42,12 +42,15 @@ form of it.
 - Test helpers are imported by tests, and by one another.
 - Large outside modules have few packages that may import them: huma only `api/operator` and
   `api/gqlcall`, Cobra only `cli/program`. The example
-  imports both, as a program does, and `cmd/release` imports Cobra.
+  imports both, as a program does, and `cmd/release` and `cmd/timings` import Cobra.
 
 `actions/run-release` is no Go. It knows how a project of `scripts/version.sh` publishes its programs, and how GitHub runs an
 action. It knows nothing of the program: what that is told, and what its ready line means, is up to who uses the action. The
 action of a project, such as tyto's, is a composite one with it as a step, and names it by the commit of a release of this module.
 `internal/playaction` plays GitHub's runner for the tests of all of them.
+
+`actions/timings` is a composite action: it fetches the jobs and test output of the run and has `cmd/timings`, of its own
+revision, draw them. What reads and draws is `internal/timings`, which only the command needs.
 
 The table in [repository_test.go](../repository_test.go) has every import of this module, and of the large outside modules, that
 is allowed. A package without an entry fails the test, and so does an entry that nothing needs.

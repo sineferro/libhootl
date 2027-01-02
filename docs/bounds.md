@@ -185,3 +185,18 @@ What is over a limit is dropped or refused, and told to `Config.Log` once for ea
 | The time for a client to go when the program ends | 1 s | `vfiouser.leaveIn` | The connection ends |
 | A saved function | 256 MiB | `vfiouser.MaxState` | It is not saved, or not loaded |
 | Interrupts of a function | 2048 | `configspace.maxVectors` | `New` panics |
+
+## Test timings
+
+`timings report` ends with an error past the limits of all its input, and so does the reader of the jobs of a run. A line
+that is too long is left out and told. `timings record` shows what the tests hold back at once past the last limit.
+
+| What | At most | Constant |
+|---|---|---|
+| A line of `go test -json` | 1 MiB | `timings.maxLine` |
+| The input | 2048 MiB | `timings.maxBytes` |
+| Files of the input | 10000 | `timings.maxFiles` |
+| Runs of tests and packages | 1048576 | `timings.maxRuns` |
+| The name of a package, test, job or step, in bytes, past which it is cut | 1000 | `timings.maxName` |
+| The file of the jobs of a run | 16 MiB | `timings.maxJobs` |
+| Output that is held of tests that have not ended | 16 MiB | `timings.maxHeld` |

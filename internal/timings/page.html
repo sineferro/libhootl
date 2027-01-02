@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test timings</title>
+<style>
+:root { color-scheme: light dark; --bg: #fff; --fg: #1a1a1a; --light: 72%; --mark: #c0008f; }
+@media (prefers-color-scheme: dark) { :root { --bg: #16181c; --fg: #e8e8e8; --light: 30%; --mark: #ff7ad9; } }
+body { margin: 1rem; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+h1 { font-size: 1.2rem; margin: 0 0 .25rem; }
+p { margin: .25rem 0; }
+#detail { min-height: 3em; overflow-wrap: anywhere; }
+#graph { position: relative; margin-top: .5rem; }
+#graph button { position: absolute; height: 19px; box-sizing: border-box; overflow: hidden; white-space: pre; text-align: left;
+  padding: 0 3px; border: 0; border-right: 1px solid var(--bg); font: 12px/19px ui-monospace, monospace; cursor: pointer;
+  color: var(--fg); background: hsl(var(--hue) 65% var(--light)); }
+#graph button:hover { filter: brightness(1.15); }
+#graph button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; z-index: 1; }
+#graph.searching button { opacity: .35; }
+#graph.searching button.hit { opacity: 1; outline: 2px solid var(--mark); outline-offset: -2px; }
+input, #reset { font: inherit; }
+</style>
+</head>
+<body>
+<h1>Test timings</h1>
+<p>Widths are <strong>work</strong>, not elapsed time: a bar is the sum of the bars below it and its own rest, and tests that
+run beside each other are each counted. Elapsed time is told for jobs, steps and packages.</p>
+<p>Click or press Enter to zoom, Escape to zoom out, arrow keys to move between bars.</p>
+<p><label>Search <input id="search" type="search" autocomplete="off"></label>
+<button id="reset" type="button">Reset zoom</button> <span id="found" role="status"></span></p>
+<p id="detail" aria-live="polite"></p>
+<div id="graph" aria-label="Flame graph"></div>
+<ul id="notes"></ul>
+<script type="application/json" id="data">null/*data*/</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const graph = document.getElementById("graph"), detail = document.getElementById("detail");
+const search = document.getElementById("search"), found = document.getElementById("found");
+const ROW = 20, NARROW = 0.001;
+let focused = data.tree, current = data.tree, query = "";
+
+(function link(f, parent) {
+  f.parent = parent;
+  f.kids = (f.c || []).slice().sort((a, b) => b.v - a.v);
+  for (const k of f.c || []) link(k, f);
+})(data.tree, null);
+
+function time(ms) {
+  if (ms < 1000) return ms + " ms";
+  if (ms < 120000) return (ms / 1000).toFixed(2) + " s";
+  return Math.floor(ms / 60000) + " min " + Math.round(ms % 60000 / 1000) + " s";
+}
+function share(a, b) { return (b ? 100 * a / b : 0).toFixed(1) + "%"; }
+function say(f) {
+  let s = f.n + ": " + time(f.v) + " of work, " + share(f.v, data.tree.v) + " of all";
+  if (f !== focused) s += ", " + share(f.v, focused.v) + " of the view";
+  if (f.e) s += "; elapsed " + time(f.e);
+  return s;
+}
+function hue(name) {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return name.startsWith("(") ? 220 : h % 70;
+}
+
+function draw() {
+  graph.textContent = "";
+  let depth = 0;
+  const path = [];
+  for (let f = focused.parent; f; f = f.parent) path.unshift(f);
+  const add = (f, left, width, level) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    // A package's host and repository would fill its bar.
+    b.textContent = f.n.replace(/^[\w-]+\.[a-z]+\/[^/ ]+\/[^/ ]+\//, "");
+    b.title = say(f);
+    b.tabIndex = -1;
+    b.style.cssText = "left:" + 100 * left + "%;width:" + 100 * width + "%;top:" + level * ROW + "px;--hue:" + hue(f.n);
+    if (query && f.n.toLowerCase().includes(query)) b.className = "hit";
+    b.onclick = () => zoom(f);
+    b.onmouseenter = () => { detail.textContent = say(f); };
+    b.onfocus = () => { detail.textContent = say(f); current.button.tabIndex = -1; current = f; b.tabIndex = 0; };
+    f.button = b;
+    graph.append(b);
+    depth = Math.max(depth, level + 1);
+  };
+  path.forEach((f, i) => add(f, 0, 1, i));
+  (function walk(f, left, width, level) {
+    add(f, left, width, level);
+    for (const k of f.c || []) {
+      const w = width * k.v / f.v;
+      if (w >= NARROW) walk(k, left, w, level + 1);
+      left += w;
+    }
+  })(focused, 0, 1, path.length);
+  graph.style.height = depth * ROW + "px";
+  current = focused;
+  focused.button.tabIndex = 0;
+  detail.textContent = say(focused);
+}
+
+function zoom(f) {
+  const held = graph.contains(document.activeElement);
+  focused = f;
+  draw();
+  if (held) f.button.focus();
+}
+
+// A match counts once, also if what is on it matches too.
+function count(f) {
+  if (f.n.toLowerCase().includes(query)) return [1, f.v];
+  let n = 0, v = 0;
+  for (const k of f.c || []) { const [a, b] = count(k); n += a; v += b; }
+  return [n, v];
+}
+
+search.oninput = () => {
+  query = search.value.toLowerCase();
+  graph.classList.toggle("searching", query !== "");
+  if (query) {
+    const [n, v] = count(data.tree);
+    found.textContent = n + " matches, " + share(v, data.tree.v) + " of all work";
+  } else {
+    found.textContent = "";
+  }
+  draw();
+};
+document.getElementById("reset").onclick = () => zoom(data.tree);
+
+graph.onkeydown = e => {
+  const drawn = k => k.button && k.button.isConnected;
+  let next = null;
+  const beside = step => {
+    const all = current.parent ? current.parent.c.filter(drawn) : [];
+    return all[all.indexOf(current) + step];
+  };
+  if (e.key === "ArrowUp") next = current.parent;
+  else if (e.key === "ArrowDown") next = current.kids.find(drawn);
+  else if (e.key === "ArrowLeft") next = beside(-1);
+  else if (e.key === "ArrowRight") next = beside(1);
+  else if (e.key === "Escape") { if (focused.parent) zoom(focused.parent); }
+  else return;
+  e.preventDefault();
+  if (next) next.button.focus();
+};
+
+for (const n of data.notes || []) {
+  const li = document.createElement("li");
+  li.textContent = n;
+  document.getElementById("notes").append(li);
+}
+draw();
+</script>
+</body>
+</html>

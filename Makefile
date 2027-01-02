@@ -13,13 +13,18 @@ COUNT    ?=
 # tools/ is a module of its own, which ./... does not reach. Its go.work builds it with the library beside it.
 TOOLS     = GOWORK=$(CURDIR)/tools/go.work $(GO) -C tools
 TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
+# JSONDIR=<dir> also keeps each run's events as go test -json in that directory, for their times. Call keep ends the
+# command of go test: $(call keep,NAME) writes <dir>/NAME.json and shows the text.
+JSONDIR  ?=
+asjson    = $(if $(JSONDIR),-json)
+keep      = $(if $(JSONDIR),| $(GO) run ./cmd/timings record $(JSONDIR)/$(1).json)
 
 .PHONY: test test-action test-clock race e2e fuzz fmt lint cross archives check verdict release-check help
 
 ## test: every test, those of the repository itself and of tools/ too
 test:
-	$(GO) test $(TESTFLAGS) ./...
-	$(TOOLS) test $(TESTFLAGS) ./...
+	set -o pipefail; $(GO) test $(asjson) $(TESTFLAGS) ./... $(call keep,test)
+	set -o pipefail; $(TOOLS) test $(asjson) $(TESTFLAGS) ./... $(call keep,test-tools)
 
 ## test-action: actions/run-release, run as GitHub would run it. It needs Linux and node
 test-action:
@@ -31,8 +36,8 @@ test-clock:
 
 ## race: the same as test, under the race detector
 race:
-	$(GO) test -race $(TESTFLAGS) ./...
-	$(TOOLS) test -race $(TESTFLAGS) ./...
+	set -o pipefail; $(GO) test -race $(asjson) $(TESTFLAGS) ./... $(call keep,race)
+	set -o pipefail; $(TOOLS) test -race $(asjson) $(TESTFLAGS) ./... $(call keep,race-tools)
 
 ## e2e: the tests against ipmitool and against the QEMU of the directory LIBHOOTL_QEMU, which fail without them
 e2e: export LIBHOOTL_E2E := required
