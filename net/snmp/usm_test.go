@@ -310,6 +310,19 @@ func TestSalt(t *testing.T) {
 	}
 }
 
+// Two engines of one name that start in one second have one key, boots and time, so their salts must not begin alike.
+func TestSaltBegins(t *testing.T) {
+	salts := map[string]bool{}
+	for range 2 {
+		a, _ := secureAgent(t, func() View { return threeRows() }, SHA256)
+		m, _ := login(t, a, SHA256, "operator").ask(getRows())
+		salts[string(m.salt)] = true
+	}
+	if len(salts) != 2 {
+		t.Errorf("two agents began with the same salt: %d of 2 differ", len(salts))
+	}
+}
+
 // A client that knows nothing learns the engine, its boots and its time from the report to a request that names no engine.
 func TestDiscovery(t *testing.T) {
 	v := threeRows()

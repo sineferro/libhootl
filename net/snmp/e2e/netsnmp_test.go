@@ -37,6 +37,7 @@ func program(t *testing.T, name string) string {
 
 // strip is a table of 40 outlets with a name in front of them. An outlet's state may be set to 1 or 2.
 type strip struct {
+	label  string
 	mu     sync.Mutex
 	states [40]int32
 }
@@ -56,7 +57,7 @@ type snapshot struct {
 func (s *strip) view() snmp.View {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rows := []snmp.Binding{{OID: name, Value: snmp.Text("strip one")}}
+	rows := []snmp.Binding{{OID: name, Value: snmp.Text(s.label)}}
 	for i, v := range s.states {
 		rows = append(rows, snmp.Binding{OID: state.Append(uint32(i + 1)), Value: snmp.Integer(v)})
 	}
@@ -108,7 +109,13 @@ func (v snapshot) Check(bindings []snmp.Binding) (func() error, error) {
 // serve serves a strip until the test ends, and returns its address.
 func serve(t *testing.T) string {
 	t.Helper()
-	s := &strip{}
+	return serveNamed(t, "strip one")
+}
+
+// serveNamed is serve for a strip with another name.
+func serveNamed(t *testing.T, label string) string {
+	t.Helper()
+	s := &strip{label: label}
 	for i := range s.states {
 		s.states[i] = 1
 	}
@@ -295,6 +302,19 @@ func TestVersion3(t *testing.T) {
 				}
 			} else if err == nil || !strings.Contains(out, "Reason: noAccess") {
 				t.Errorf("%v: %s, want noAccess", err, out)
+			}
+		})
+	}
+}
+
+// A walk that comes to a value too long for any answer ends, and says why.
+func TestWalkOfAValueTooLong(t *testing.T) {
+	walk := program(t, "snmpbulkwalk")
+	for name, who := range map[string][]string{"v2c": community("reads"), "v3": levels[len(levels)-1].options(authPassword)} {
+		t.Run(name, func(t *testing.T) {
+			out, err := run(t, walk, who, serveNamed(t, strings.Repeat("a", 1600)), "."+base.String())
+			if err == nil || !strings.Contains(out, "tooBig") {
+				t.Errorf("%v: %.300s", err, out)
 			}
 		})
 	}

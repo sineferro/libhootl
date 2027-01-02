@@ -3,6 +3,8 @@
 package snmp
 
 import (
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"slices"
@@ -121,6 +123,11 @@ func New(c Config) (*Agent, error) {
 		a.clock = clock.Real()
 	}
 	a.started = a.clock.Now()
+	// Engines of one name that start in one second have one key, boots and time, so a salt counts on from a random number
+	// (RFC 3826, section 3.1.2.1).
+	var salt [saltSize]byte
+	_, _ = rand.Read(salt[:]) // it never fails
+	a.salt.Store(binary.BigEndian.Uint64(salt[:]))
 	switch {
 	case c.View == nil:
 		return nil, errors.New("snmp: no View")
@@ -299,6 +306,10 @@ func (e exchange) bulk(view View) []byte {
 			return e.fail(statusGenErr, i+1)
 		}
 		if e.size(0, 0, len(list)+len(one)) > e.limit {
+			// With no binding at all, a walk would ask for the same again, without end.
+			if len(list) == 0 {
+				return e.tooBig()
+			}
 			break
 		}
 		list = append(list, one...)

@@ -21,5 +21,5 @@
 //
 // What is no request, is longer than 8192 bytes or has an unknown community gets no answer. An answer over Config.MaxAnswer,
 // or over what a client of version 3 says that it accepts, is a bulk answer that stops at the last binding that fits, and for
-// other requests tooBig.
+// other requests, it is tooBig.
 package snmp

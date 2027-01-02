@@ -308,6 +308,9 @@ where it is made. Do not add one without.
 **How.** The agent asks `View.Check` about all bindings before the commit, and also asks before it whether the answer can be
 sent. A `Next` that does not go forward is answered with `genErr`.
 
+**Trap.** A bulk answer is cut where it no longer fits. One that is cut before its first binding would have a walk ask for the
+same again, without end and without a word, so it is `tooBig`.
+
 **Trap.** A SET that is done and then answered with `tooBig` looks to the client like one that was not done. So the size is
 looked at first.
 

@@ -212,8 +212,27 @@ func TestBulkIsCut(t *testing.T) {
 		got := ask(t, agent(t, v.view, c.most), "public", request)
 		wantAnswer(t, got, 0, 0, v.rows[:c.bindings])
 	}
-	// Not even one fits.
-	wantAnswer(t, ask(t, agent(t, wide(1, 600).view, 484), "public", request), 0, 0, nil)
+}
+
+// An answer without a binding would have a walk ask for the same again, without end. Where a later one does not fit, it is cut.
+func TestBulkOfWhatDoesNotFit(t *testing.T) {
+	long := wide(1, 600)
+	for name, request := range map[string]pdu{
+		"repeated": {kind: pduBulk, index: 10, bindings: asks(OID{1, 3})},
+		"once":     {kind: pduBulk, status: 1, bindings: asks(OID{1, 3})},
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantAnswer(t, ask(t, agent(t, long.view, 484), "public", request), statusTooBig, 0, nil)
+		})
+	}
+	later := &table{rows: []Binding{set(OID{1, 3, 1}, Integer(1)), set(OID{1, 3, 2}, Text(strings.Repeat("a", 600)))}}
+	got := ask(t, agent(t, later.view, 484), "public", pdu{kind: pduBulk, index: 10, bindings: asks(OID{1, 3})})
+	wantAnswer(t, got, 0, 0, later.rows[:1])
+	a, _ := secureAgent(t, long.view, SHA256)
+	c := login(t, a, SHA256, "operator")
+	c.maxSize = 484
+	_, secured := c.ask(pdu{kind: pduBulk, requestID: 77, index: 10, bindings: asks(OID{1, 3})})
+	wantAnswer(t, &secured, statusTooBig, 0, nil)
 }
 
 func TestTooBig(t *testing.T) {
