@@ -14,6 +14,10 @@
 //	}
 //
 // A program that calls group.Reaper does so before Run.
+//
+// The end of process 1 of a container ends all others in it, the watcher too. So a program that is process 1 and has something
+// to tell starts itself once more, and is only the init of that: it hands signals on, reaps, ends as the program did, and stays
+// up to 5 s for the watcher. The exit code is then that of the program, or 128 and the signal that ended it.
 package watch
 
 import (
@@ -30,6 +34,7 @@ import (
 	"github.com/sineferro/libhootl/api/ended"
 	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/clock"
 )
 
 // watcherArg is the only argument of a process that is a watcher. It is no variable of the environment, as the program would
@@ -61,7 +66,7 @@ type end struct {
 	Error string `json:"error"`
 }
 
-var pid = os.Getpid // a test is not process 1
+var clocked = clock.Real // a test gives process 1 a driven clock
 
 // Help is the text about the switches, for the help of the root command of the program name.
 func Help(name string) string {
@@ -84,19 +89,29 @@ func Run(name, stamp string, f func() (int, error)) int {
 		serve(os.Stdin)
 		return 0
 	}
+	from := handed(name)
+	env := os.Environ() // with the switches, which read takes out
 	s, on, err := read(name)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %v\n", name, err)
 		return int(exitcode.Usage)
 	}
 	var tell func(end)
-	if on {
+	switch {
+	case !on:
+	case os.Getpid() == 1:
+		code, err := first(env, prefix(name)+watchedVar, clocked())
+		if err == nil {
+			return code
+		}
+		fmt.Fprintf(os.Stderr, "%s: nobody is told how it ends: %v\n", name, err)
+	default:
 		s.Program, s.Version = name, stamp
 		if s.Version == "" {
 			s.Version = program.Version()
 		}
 		s.Core = os.Getenv("GOTRACEBACK") == "crash"
-		tell = start(s)
+		tell = start(s, from)
 	}
 	code, err := f()
 	if tell != nil {
@@ -109,17 +124,15 @@ func Run(name, stamp string, f func() (int, error)) int {
 	return code
 }
 
-// start starts the watcher, and returns what writes the last word to it, or nil if there is none.
-func start(s settings) func(end) {
-	if pid() == 1 {
-		// The kernel ends the watcher with process 1.
-		fmt.Fprintf(os.Stderr, "%s: it is process 1 of its container, so nobody is told how it ends\n", s.Program)
-		return nil
-	}
-	pipe, err := watcher()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "%s: the watcher did not start, so nobody is told how it ends: %v\n", s.Program, err)
-		return nil
+// start returns what writes the last word to the watcher, or nil if there is none. It starts one, unless pipe already leads to
+// the watcher that process 1 has started.
+func start(s settings, pipe *os.File) func(end) {
+	if pipe == nil {
+		var err error
+		if pipe, _, err = watcher(); err != nil {
+			fmt.Fprintf(os.Stderr, "%s: the watcher did not start, so nobody is told how it ends: %v\n", s.Program, err)
+			return nil
+		}
 	}
 	// This may wait for the watcher, as a certificate may not fit into the pipe. A watcher that has died fails the write.
 	_, _ = pipe.Write(line(word{Settings: &s}))
@@ -157,16 +170,16 @@ func lastWord(e end) []byte {
 	return b
 }
 
-// watcher starts this program again as a watcher, and returns the pipe to it. It is in a session of its own, so that no signal
-// of a terminal or a group reaches it, and holds no file and no directory of the program.
-func watcher() (*os.File, error) {
+// watcher starts this program again as a watcher, and returns the pipe to it and its process ID. It is in a session of its own,
+// so that no signal of a terminal or a group reaches it, and holds no file and no directory of the program.
+func watcher() (*os.File, int, error) {
 	path, err := os.Executable()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	read, write, err := os.Pipe()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer read.Close()
 	c := exec.Command(path, watcherArg) //nolint:gosec // it is this program itself
@@ -179,12 +192,13 @@ func watcher() (*os.File, error) {
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := c.Start(); err != nil {
 		write.Close()
-		return nil, err
+		return nil, 0, err
 	}
 	// Nothing waits for the watcher: with a goroutine that does, Go would not find a deadlock of a program any more. A watcher
 	// that is killed stays a zombie until the program ends.
+	pid := c.Process.Pid // Release forgets it
 	_ = c.Process.Release()
-	return write, nil
+	return write, pid, nil
 }
 
 // line is the line of a word. The texts in it are valid UTF-8, so it can always be written.

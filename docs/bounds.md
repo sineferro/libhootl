@@ -80,7 +80,7 @@ taken for a crash text. What is longer than that limit is read and not kept.
 | The bytes of a line that is written while the program runs. Its error is cut until it fits | 4000 | `watch.maxWord` |
 | The file of certificates of `NAME_TELL_CA` | 32 KiB | `watch.maxCA` |
 | A file of the kernel about the program's cgroup | 64 KiB | `watch.maxProc` |
-| The time in which the program above is told, after the end | 5 s | `watch.patience` |
+| The time in which the program above is told, after the end. Process 1 of a container stays as long for the watcher | 5 s | `watch.patience` |
 
 ## Files
 

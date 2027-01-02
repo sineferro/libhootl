@@ -90,19 +90,6 @@ func TestWrongSwitch(t *testing.T) {
 	}
 }
 
-// The end of process 1 ends the watcher with it, so there must be no word that somebody will be told.
-func TestProcessOne(t *testing.T) {
-	defer func(was func() int) { pid = was }(pid)
-	pid = func() int { return 1 }
-	t.Setenv("LAMP_TELL", "https://above.example.invalid/x")
-	t.Setenv("LAMP_TELL_TOKEN", token)
-	code := 0
-	said := capture(t, func() { code = Run("lamp", "", func() (int, error) { return 8, nil }) })
-	if code != 8 || said != "lamp: it is process 1 of its container, so nobody is told how it ends\n" {
-		t.Errorf("code %d, said %q", code, said)
-	}
-}
-
 func TestHelp(t *testing.T) {
 	help := Help("my-tool")
 	for _, name := range []string{"MY_TOOL_TELL ", "MY_TOOL_TELL_TOKEN ", "MY_TOOL_TELL_CA ", "MY_TOOL_SENTRY_DSN ",

@@ -102,7 +102,7 @@ that there are guides, and pages about the whole.
 |---|---|
 | `process/group` | Runs a program together with everything it starts, and ends all of it together. A reaper does so if the calling program is killed. It never kills a process that is not its own |
 | `process/crash` | Reads the text of a crash of a Go program: its first line, what kind it is, and its stack without arguments and directories |
-| `process/watch` | Tells somebody how a program ended, also by a crash or a kill: a second process of the same binary watches by a pipe. Off unless a variable of the environment asks for it |
+| `process/watch` | Tells somebody how a program ended, also by a crash or a kill: a second process of the same binary watches by a pipe, and process 1 of a container becomes a small init. Off unless a variable of the environment asks for it |
 
 ## Connections
 

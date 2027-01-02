@@ -99,6 +99,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	case len(os.Args) == 2 && os.Args[1] == watcherArg, role != "":
+		ofFirst()
 		os.Exit(Run("lamp", os.Getenv(stampVar), roles[role]))
 	}
 	os.Exit(m.Run())

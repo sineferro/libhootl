@@ -77,13 +77,27 @@ session of its own, in `/`, with no file of the program. Its environment has `SS
 `NO_PROXY` alone. The token reaches it by the pipe. It ignores SIGINT, SIGTERM and SIGHUP, and ends at most 5 s after the
 program.
 
-- **The end of the program waits for nothing,** and its exit code stays as it is. A watcher that is stopped gets only the part of
-  a long crash text that the pipe holds.
+- **The end of the program waits for nothing,** and its exit code stays as it is; process 1 is the one case apart, see below. A
+  watcher that is stopped gets only the part of a long crash text that the pipe holds.
 - **A watcher that is killed** is not started again, and nobody is told. It stays a zombie until the program ends.
 - **A message that cannot be delivered** is tried again for 5 s, and then lost. A refusal is not tried again.
-- **Process 1 of a container** is not told of, as its end ends the watcher too. The program says so on stderr. An init before it,
-  such as that of `docker run --init`, ends with the program and does not help.
 - **A computer, pod or container that is gone** sends nothing. Only a question from outside finds that.
 - **Memory:** the watcher runs the program's package initialisation again, and keeps what that takes.
 - **macOS and the BSDs** are built and not tried. Their pipes may hold less of a long crash text, and a line over 512 bytes may
   be torn by a crash. There is no `memoryKills`.
+
+## As process 1 of a container
+
+The end of process 1 ends all others in its container, the watcher too. An init before the program, such as that of
+`docker run --init`, ends with the program and does not help. So a program that is process 1, and that has something to tell,
+starts the watcher and then itself, with the same arguments, streams and environment. Process 1 is then only an init:
+
+- It hands on SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGUSR1 and SIGUSR2 to the program. Other signals do not reach it.
+- It reaps every process that is left to it.
+- It ends with the program's exit code, or with 128 and the number of the signal that ended the program.
+- After the program's end it waits for the watcher, 5 s at most, and for no other process. A program that cannot be told of so
+  ends up to 5 s late.
+
+The program is then not process 1, and costs one process more. With the switches off it is process 1, as ever. If the program
+cannot be started again, it runs as process 1, says on stderr that nobody is told, and tells nobody. A file that was passed to
+process 1 as descriptor 3 does not reach the program, as the pipe to the watcher takes that number.
