@@ -6,6 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync/atomic"
+	"time"
+
+	"github.com/sineferro/libhootl/clock"
 )
 
 const (
@@ -74,36 +78,58 @@ type Community struct {
 	Write bool
 }
 
-// Config is what New makes an Agent of.
+// Config is what New makes an Agent of. It needs a community or a user.
 type Config struct {
-	// View returns what there is to see now. It is called once for each request that has a community of the agent.
+	// View returns what there is to see now. It is called once for each request that is served.
 	View        func() View
 	Communities []Community
+	// Users are those of version 3. Without one, that version is not served.
+	Users []User
+	// Engine is needed with Users.
+	Engine Engine
+	// Clock gives the time of the engine of version 3, whose second is the real one also where what is shown runs faster. Nil
+	// is the real clock.
+	Clock clock.Clock
 	// MaxAnswer is the most bytes of an answer, 484 to 65507. Zero is 1472.
 	MaxAnswer int
 }
 
-// Agent answers requests of SNMP version 2c: Get, GetNext, GetBulk and Set. It holds nothing that changes, and may be used by
-// several at once if View and what it returns may.
+// Agent answers requests of SNMP version 2c and 3: Get, GetNext, GetBulk and Set. It may be used by several at once if View
+// and what it returns may.
 type Agent struct {
 	view      func() View
 	write     map[string]bool // by community
+	users     map[string]*usmUser
+	engine    Engine
+	clock     clock.Clock
+	started   time.Time
 	maxAnswer int
+
+	refused [reports]atomic.Uint32
+	salt    atomic.Uint64
 }
 
-// New makes an Agent. It needs a View and one community at least. Its errors never quote a community.
+// New makes an Agent. Making the key of a password takes some milliseconds. Its errors never quote a community, a user or a
+// password.
 func New(c Config) (*Agent, error) {
-	a := &Agent{view: c.View, write: map[string]bool{}, maxAnswer: c.MaxAnswer}
+	a := &Agent{view: c.View, write: map[string]bool{}, users: map[string]*usmUser{}, clock: c.Clock, maxAnswer: c.MaxAnswer,
+		engine: Engine{ID: slices.Clone(c.Engine.ID), Boots: c.Engine.Boots}}
 	if a.maxAnswer == 0 {
 		a.maxAnswer = defaultMaxAnswer
 	}
+	if a.clock == nil {
+		a.clock = clock.Real()
+	}
+	a.started = a.clock.Now()
 	switch {
 	case c.View == nil:
 		return nil, errors.New("snmp: no View")
-	case len(c.Communities) == 0:
-		return nil, errors.New("snmp: no community, so nobody could ask")
+	case len(c.Communities) == 0 && len(c.Users) == 0:
+		return nil, errors.New("snmp: no community and no user, so nobody could ask")
 	case a.maxAnswer < minAnswer || a.maxAnswer > mostAnswer:
 		return nil, fmt.Errorf("%w: MaxAnswer is not within %d to %d", ErrValue, minAnswer, mostAnswer)
+	case len(c.Users) != 0 && (len(a.engine.ID) < minEngineID || len(a.engine.ID) > maxEngineID || a.engine.Boots > maxBoots):
+		return nil, fmt.Errorf("%w: users need an engine ID of 5 to 32 bytes and boots of 31 bits", ErrValue)
 	}
 	for _, community := range c.Communities {
 		if _, twice := a.write[community.Name]; twice || community.Name == "" {
@@ -111,26 +137,47 @@ func New(c Config) (*Agent, error) {
 		}
 		a.write[community.Name] = community.Write
 	}
+	for i, u := range c.Users {
+		if _, twice := a.users[u.Name]; twice {
+			return nil, fmt.Errorf("%w: user %d has the name of another", ErrValue, i+1)
+		}
+		user, err := newUser(u, a.engine.ID)
+		if err != nil {
+			return nil, fmt.Errorf("%w: user %d: %w", ErrValue, i+1, err)
+		}
+		a.users[u.Name] = user
+	}
 	return a, nil
 }
 
-// Answer returns the datagram that answers a datagram, or nil to say nothing: to what is no request of version 2c, is longer
-// than 8192 bytes, or has a community that the agent does not know.
+// Answer returns the datagram that answers a datagram, or nil to say nothing. Nothing is said to what is longer than 8192
+// bytes, is no message of version 2c or 3, or has a community that the agent does not know. A message of version 3 that the
+// agent refuses is answered with a report that says why, if the message asks for one.
 func (a *Agent) Answer(datagram []byte) []byte {
 	if len(datagram) > maxDatagram {
 		return nil
+	}
+	if isVersion3(datagram) {
+		return a.answerSecured(datagram)
 	}
 	community, request, err := decodeMessage(datagram)
 	if err != nil && !errors.Is(err, errTooMany) {
 		return nil
 	}
 	write, known := a.write[string(community)]
-	if !known || request.kind == pduResponse {
+	if !known {
 		return nil
 	}
-	e := exchange{community: community, request: request, limit: a.maxAnswer}
+	return a.respond(exchange{envelope: communityEnvelope(community), request: request, limit: a.maxAnswer}, write, err != nil)
+}
+
+// respond answers a request of a client that is known.
+func (a *Agent) respond(e exchange, write, tooMany bool) []byte {
+	request := e.request
 	switch {
-	case err != nil:
+	case request.kind == pduResponse || request.kind == pduReport:
+		return nil
+	case tooMany:
 		return e.tooBig()
 	case request.kind == pduSet:
 		return e.set(a.view, write)
@@ -142,9 +189,9 @@ func (a *Agent) Answer(datagram []byte) []byte {
 
 // exchange is a request that is to be answered.
 type exchange struct {
-	community []byte
-	request   pdu
-	limit     int
+	envelope envelope
+	request  pdu
+	limit    int
 }
 
 func (e exchange) response(status Status, index int) pdu {
@@ -153,11 +200,12 @@ func (e exchange) response(status Status, index int) pdu {
 
 // size is the bytes of an answer whose list of bindings has n.
 func (e exchange) size(status Status, index, n int) int {
-	var scratch [8]byte
-	r := e.response(status, index)
-	content := len(appendInteger(scratch[:0], r.requestID)) + len(appendInteger(scratch[:0], r.status)) +
-		len(appendInteger(scratch[:0], r.index)) + elementSize(n)
-	return elementSize(len(appendInteger(scratch[:0], version2c)) + elementSize(len(e.community)) + elementSize(content))
+	return e.envelope.size(pduSize(e.response(status, index), n))
+}
+
+// write writes the answer with the list.
+func (e exchange) write(status Status, index int, list []byte) []byte {
+	return e.envelope.wrap(encodePDU(e.response(status, index), list))
 }
 
 // send writes the answer, or tooBig if it is longer than the limit.
@@ -165,7 +213,7 @@ func (e exchange) send(status Status, index int, list []byte) []byte {
 	if e.size(status, index, len(list)) > e.limit {
 		return e.tooBig()
 	}
-	return encodeMessage(e.community, e.response(status, index), list)
+	return e.write(status, index, list)
 }
 
 // tooBig has no bindings. If even that is over the limit, nothing is said (RFC 3416, section 4.2.1).
@@ -173,7 +221,7 @@ func (e exchange) tooBig() []byte {
 	if e.size(statusTooBig, 0, 0) > e.limit {
 		return nil
 	}
-	return encodeMessage(e.community, e.response(statusTooBig, 0), nil)
+	return e.write(statusTooBig, 0, nil)
 }
 
 // echo is the bindings of the request, as they are written.

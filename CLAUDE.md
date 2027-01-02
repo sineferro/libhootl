@@ -12,7 +12,7 @@ any, are in `CLAUDE.local.md` (git-ignored).
 - Comments are rare and say why. Doc comments state the contract of an exported item.
 - Every behaviour has a test that fails when it breaks. Parsers, decoders and guards have fuzz targets seeded from their tables.
 - A flaky test is a bug. Prove a fix with `-count=500` on that test alone.
-- Judge a check by its exit code. `make check` is all of them but `make e2e`, which needs QEMU and ipmitool.
+- Judge a check by its exit code. `make check` is all of them but `make e2e`, which needs QEMU, ipmitool and net-snmp.
 - Data of real units and sites never enters this repository.
 - The repository is self-contained: no private documents, decision numbers, planning phases or PR numbers in code or commits.
 - `tools/` is a nested module. `make` reaches it, `./...` does not: run Go there from that directory.

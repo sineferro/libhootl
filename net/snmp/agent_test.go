@@ -205,7 +205,7 @@ func wide(rows, text int) *table {
 func TestBulkIsCut(t *testing.T) {
 	v := wide(100, 92) // 100 bytes for each binding
 	request := pdu{kind: pduBulk, index: math.MaxInt32, bindings: asks(OID{1, 3})}
-	e := exchange{community: []byte("public"), request: pdu{requestID: 77}}
+	e := exchange{envelope: communityEnvelope("public"), request: pdu{requestID: 77}}
 	for _, c := range []struct{ most, bindings int }{
 		{e.size(0, 0, 700), 7}, {e.size(0, 0, 700) - 1, 6}, {0, 14},
 	} {
@@ -320,7 +320,7 @@ func TestNew(t *testing.T) {
 	one := []Community{{Name: "s3cret"}}
 	for name, c := range map[string]Config{
 		"no view":             {Communities: one},
-		"no community":        {View: view},
+		"nobody to ask":       {View: view},
 		"an empty community":  {View: view, Communities: []Community{{}}},
 		"a community twice":   {View: view, Communities: []Community{one[0], {Name: "s3cret", Write: true}}},
 		"an answer too small": {View: view, Communities: one, MaxAnswer: 483},

@@ -20,13 +20,15 @@ const (
 	maxBindings = 128
 )
 
-// The kinds of PDU (RFC 3416, section 3) that are read: four requests and the response.
+// The kinds of PDU (RFC 3416, section 3) that are read: four requests, the response and the report.
 const (
 	pduGet      = 0xa0
 	pduNext     = 0xa1
 	pduResponse = 0xa2
 	pduSet      = 0xa3
 	pduBulk     = 0xa5
+	// pduReport is the kind of a PDU that says why a message of version 3 was not served.
+	pduReport = 0xa8
 )
 
 // pdu is what a message asks or answers. It is apart from the message, whose form differs between the versions.
@@ -63,7 +65,7 @@ func decodeMessage(b []byte) (community []byte, p pdu, err error) {
 
 func decodePDU(kind byte, content []byte) (pdu, error) {
 	switch kind {
-	case pduGet, pduNext, pduResponse, pduSet, pduBulk:
+	case pduGet, pduNext, pduResponse, pduSet, pduBulk, pduReport:
 	default:
 		return pdu{}, fmt.Errorf("%w: PDU", errUnserved)
 	}
@@ -188,15 +190,45 @@ func appendBinding(b []byte, binding Binding) ([]byte, error) {
 	return appendElement(b, tagSequence, content), nil
 }
 
-// encodeMessage writes a message of version 2c. The list is the bindings as appendBinding wrote them, one after the other, and
-// those of p are not looked at.
-func encodeMessage(community []byte, p pdu, list []byte) []byte {
+// encodePDU writes the element of a PDU. The list is the bindings as appendBinding wrote them, one after the other, and those
+// of p are not looked at.
+func encodePDU(p pdu, list []byte) []byte {
 	content := appendInteger(nil, p.requestID)
 	content = appendInteger(content, p.status)
 	content = appendInteger(content, p.index)
 	content = appendElement(content, tagSequence, list)
+	return appendElement(nil, p.kind, content)
+}
+
+// pduSize is the bytes of that element if the list has n.
+func pduSize(p pdu, n int) int {
+	var scratch [8]byte
+	return elementSize(len(appendInteger(scratch[:0], p.requestID)) + len(appendInteger(scratch[:0], p.status)) +
+		len(appendInteger(scratch[:0], p.index)) + elementSize(n))
+}
+
+// envelope is what a message has around its PDU, which differs between the versions.
+type envelope interface {
+	// size is the bytes of the message whose PDU element has n.
+	size(n int) int
+	wrap(pduElement []byte) []byte
+}
+
+// communityEnvelope is that of version 2c: the community.
+type communityEnvelope []byte
+
+func (c communityEnvelope) size(n int) int {
+	var scratch [8]byte
+	return elementSize(len(appendInteger(scratch[:0], version2c)) + elementSize(len(c)) + n)
+}
+
+func (c communityEnvelope) wrap(pduElement []byte) []byte {
 	message := appendInteger(nil, version2c)
-	message = appendElement(message, tagText, community)
-	message = appendElement(message, p.kind, content)
-	return appendElement(nil, tagSequence, message)
+	message = appendElement(message, tagText, c)
+	return appendElement(nil, tagSequence, append(message, pduElement...))
+}
+
+// encodeMessage writes a message of version 2c.
+func encodeMessage(community []byte, p pdu, list []byte) []byte {
+	return communityEnvelope(community).wrap(encodePDU(p, list))
 }

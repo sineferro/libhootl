@@ -55,6 +55,7 @@ var notOnThePage = map[string]string{
 	"replace.maxEntity":     "the length of an escape",
 	"rmcp.MaxSOL":           "IPMI",
 	"rmcp.MaxSOLData":       "IPMI",
+	"snmp.maxBoots":         "SNMP",
 	"textpair.maxReading":   "how much of a line may be one value",
 	"unixsocket.MaxPath":    "the kernel",
 	"wholefile.maxName":     "the file system",

@@ -124,6 +124,9 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | The parts of an OID | 128 | `snmp.maxParts` | `ErrValue` from `ParseOID`, and a message with one gets no answer |
 | The bindings of a request | 128 | `snmp.maxBindings` | `tooBig` |
 | The bytes of a length, after the one that says how many | 4 | `snmp.maxLengthBytes` | The message is refused |
+| The bytes of the name of a user | 32 | `snmp.maxUserName` | `New` refuses it, and a message with one gets no answer |
+| The bytes of an engine ID | 32 | `snmp.maxEngineID` | `New` refuses it, and a message with one gets no answer |
+| The least bytes of a password | 8 | `snmp.minSecret` | `New` refuses it |
 
 ## InfiniBand's cable
 

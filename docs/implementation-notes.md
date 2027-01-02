@@ -311,6 +311,19 @@ sent. A `Next` that does not go forward is answered with `genErr`.
 **Trap.** A SET that is done and then answered with `tooBig` looks to the client like one that was not done. So the size is
 looked at first.
 
+**Guarantee.** A user of version 3 is served only at its own level, and no password or key is printed.
+
+**Trap.** RFC 3414 leaves it to access control to refuse a level that is too low, and there is none here. So a message without
+the proof or the privacy that its user has is refused as an unsupported level, as is one with more.
+
+**Trap.** The size of an answer is asked for before it is written, once for each binding of a bulk answer. So it is counted,
+not found by writing, and everything around the PDU, time and boots included, is set before the count.
+
+**Trap.** The report of a time that is out of the window is signed, as a client takes no time from one that is not. A program
+sends boots and time 0 at first and relies on it.
+
+**Trap.** RFC 7860 and RFC 3826 have no vectors. The tests have requests that net-snmp sent instead.
+
 **Trap.** Some programs write a number without the leading zero that keeps it positive, such as ff ff ff ff for a Gauge32. It
 is read as meant.
 

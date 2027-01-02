@@ -108,7 +108,7 @@ that there are guides, and pages about the whole.
 | `net/wire` | Reads and writes HTTP/1.1 with every header line exactly as it was sent: order, case and duplicates. For a proxy that records, or a server that imitates a device |
 | `net/rmcp` | IPMI over LAN, for a BMC or a remote console: reads and writes its datagrams, and encrypts and authenticates RMCP+ sessions |
 | `net/rmcp/rmcptest` | A remote console for testing a server of IPMI over LAN. It can break the protocol on purpose |
-| `net/snmp` | An SNMP agent of version 2c, for a simulated device: Get, GetNext, GetBulk and Set, all or nothing |
+| `net/snmp` | An SNMP agent of versions 2c and 3, for a simulated device: Get, GetNext, GetBulk and Set, all or nothing |
 | `net/iblink` | The packets and commands between a simulated InfiniBand port and its switch, each in a UDP datagram, in the format of the driver [pib](https://github.com/nminoru/pib) |
 | `net/httpserver` | Serves a small HTTP API until a context ends, and leaves nothing running. It limits connections and slow clients, and refuses plain text that other computers can reach |
 | `net/listen` | Opens a listener at the `IP:PORT` or `unix:/path` that a user gives. It refuses addresses that other computers can reach, unless they are allowed |
