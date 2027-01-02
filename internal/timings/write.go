@@ -5,10 +5,7 @@ package timings
 import (
 	"bytes"
 	"cmp"
-	_ "embed"
-	"encoding/json"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -24,17 +21,12 @@ const (
 	long           = 30 * time.Second
 )
 
-// Totals is the form of totals.json.
-type Totals struct {
-	Version  int       `json:"version"`
-	Packages []Package `json:"packages"`
-}
-
 // Package is the total of all runs of the tests of one package.
 type Package struct {
 	ImportPath     string  `json:"import_path"`
 	WorkSeconds    float64 `json:"work_seconds"`
 	ElapsedSeconds float64 `json:"elapsed_seconds"`
+	WaitingSeconds float64 `json:"waiting_seconds"`
 	Tests          int     `json:"tests"`
 	Slowest        []Slow  `json:"slowest"`
 }
@@ -45,11 +37,9 @@ type Slow struct {
 	Seconds float64 `json:"seconds"`
 }
 
-// Write puts folded.txt, flamegraph.html, totals.json and summary.md into dir.
-func (r *Report) Write(dir string) error {
-	return write(dir, map[string][]byte{
-		"folded.txt": r.Folded(), "flamegraph.html": r.HTML(), "totals.json": r.JSON(), "summary.md": r.Markdown(),
-	})
+// Write puts folded.txt, totals.json and summary.md into dir. commit is what the tests ran on.
+func (r *Report) Write(dir, commit string) error {
+	return write(dir, map[string][]byte{"folded.txt": r.Folded(), "totals.json": r.JSON(commit), "summary.md": r.Markdown()})
 }
 
 // Folded returns the tree as folded stacks with their milliseconds, as flame graph tools read them.
@@ -74,73 +64,27 @@ func foldedOf(root *node) []byte {
 	return b.Bytes()
 }
 
-//go:embed page.html
-var page string
-
-// frame is a bar of the page: its name, width and elapsed time in milliseconds, and the bars on it.
-type frame struct {
-	N string   `json:"n"`
-	V int64    `json:"v"`
-	E int64    `json:"e,omitempty"`
-	C []*frame `json:"c,omitempty"`
-}
-
-func framed(name string, n *node) *frame {
-	f := &frame{N: name, V: n.width(), E: n.elapsed.Milliseconds()}
-	for _, k := range sortedKeys(n.kids) {
-		if c := framed(k, n.kids[k]); c.V > 0 {
-			f.C = append(f.C, c)
-		}
-	}
-	return f
-}
-
-// HTML returns a page that draws the tree and needs nothing else.
-func (r *Report) HTML() []byte {
-	return draw(words{
-		Title: "Test timings",
-		About: "Widths are <strong>work</strong>, not elapsed time: a bar is the sum of the bars below it and its own rest, " +
-			"and tests that run beside each other are each counted. Elapsed time is told for jobs, steps and packages.",
-		Of: "work",
-	}, r.root, r.Notes)
-}
-
-// words are what the page says of its bars. About is HTML.
-type words struct{ Title, About, Of string }
-
-func draw(w words, root *node, notes []string) []byte {
-	// Marshal escapes the signs that could end the script around it.
-	data, _ := json.Marshal(struct {
-		Tree  *frame   `json:"tree"`
-		Notes []string `json:"notes"`
-		Of    string   `json:"of"`
-	}{framed("all", root), notes, w.Of})
-	fill := strings.NewReplacer("<!--title-->", w.Title, "<!--about-->", w.About, "null/*data*/", string(data))
-	return []byte(fill.Replace(page))
-}
-
-func (r *Report) totals() Totals {
-	all := Totals{Version: 1, Packages: []Package{}}
+func (r *Report) totals() []Package {
+	all := []Package{}
 	sorted := slowest(r.tests)
 	for _, name := range sortedKeys(r.packages) {
 		p := *r.packages[name]
 		p.WorkSeconds, p.ElapsedSeconds = milli(p.WorkSeconds), milli(p.ElapsedSeconds)
+		p.WaitingSeconds = milli(p.WaitingSeconds)
 		for _, t := range sorted {
 			if t.pkg == name && t.own > 0 && len(p.Slowest) < listedSlowest {
 				p.Slowest = append(p.Slowest, Slow{t.name, t.own.Seconds()})
 			}
 		}
-		all.Packages = append(all.Packages, p)
+		all = append(all, p)
 	}
 	return all
 }
 
-func milli(s float64) float64 { return math.Round(s*1000) / 1000 }
-
-// JSON returns the totals by package.
-func (r *Report) JSON() []byte {
-	text, _ := json.MarshalIndent(r.totals(), "", "  ")
-	return append(text, '\n')
+// JSON returns the tree and the totals by package.
+func (r *Report) JSON(commit string) []byte {
+	return File{Version: versionTimings, Kind: kindTimings, Commit: commit, Tree: barred("all", r.root),
+		Packages: r.totals(), Notes: r.Notes}.encoded()
 }
 
 // code is a name as a cell of a table of Markdown.
@@ -202,7 +146,7 @@ func (r *Report) Markdown() []byte {
 	columns, rows := r.testRows(sorted, func(t measured) bool { return t.failed || t.unfinished })
 	table(&b, "Failed tests and tests without an end", columns, rows, listedFailed)
 
-	packages := r.totals().Packages
+	packages := r.totals()
 	slices.SortStableFunc(packages, func(a, b Package) int { return cmp.Compare(b.WorkSeconds, a.WorkSeconds) })
 	var of [][]string
 	for _, p := range packages {

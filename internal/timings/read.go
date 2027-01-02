@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 // Package timings turns what go test -json writes, and the jobs of a run of GitHub's Actions, into a tree of where the time
-// went.
+// went, and CPU profiles into a tree of where the CPU time went. It draws such a tree as a page.
 package timings
 
 import (
@@ -50,6 +50,8 @@ type span struct{ from, to time.Time }
 type test struct {
 	work, measured, spans time.Duration
 	runAt, since          time.Time // since is zero while it does not run
+	paused                time.Time // zero while it does not wait
+	waited                time.Duration
 	open, parallel        bool
 	failed, unfinished    bool
 }
@@ -180,6 +182,7 @@ func (b *builder) take(open map[string]*pkgRun, job string, e event) error {
 	}
 	switch e.Action {
 	case "run", "cont":
+		t.resume(e.Time)
 		if e.Action == "run" {
 			t.open, t.runAt, t.measured = true, e.Time, 0
 		}
@@ -193,8 +196,10 @@ func (b *builder) take(open map[string]*pkgRun, job string, e event) error {
 	case "pause":
 		t.parallel = true
 		p.stop(t, e.Time)
+		t.paused = e.Time
 	case "pass", "fail", "skip":
 		if t.open {
+			t.resume(e.Time)
 			p.stop(t, e.Time)
 			t.open = false
 			t.work += seconds(e.Elapsed)
@@ -203,6 +208,13 @@ func (b *builder) take(open map[string]*pkgRun, job string, e event) error {
 		}
 	}
 	return nil
+}
+
+func (t *test) resume(at time.Time) {
+	if !t.paused.IsZero() && at.After(t.paused) {
+		t.waited += at.Sub(t.paused)
+	}
+	t.paused = time.Time{}
 }
 
 func (p *pkgRun) stop(t *test, at time.Time) {
@@ -235,6 +247,7 @@ func (b *builder) close(p *pkgRun) {
 			continue
 		}
 		b.note("%s: %s did not end", p.name, name)
+		t.resume(p.last)
 		p.stop(t, p.last)
 		t.open, t.unfinished = false, true
 		t.work += t.measured

@@ -46,7 +46,7 @@ func BuildProfile(inputs []Input, baseline string) (*Profile, error) {
 
 func profileWithin(most limits, inputs []Input, baseline string) (*Profile, error) {
 	b := &builder{left: most} // its runs are the samples here
-	p := &Profile{root: &node{}, flat: map[string]map[string]time.Duration{}}
+	p := &Profile{root: &node{kind: "all"}, flat: map[string]map[string]time.Duration{}}
 	for _, in := range inputs {
 		all, err := files(in.Path, ".traces")
 		if err != nil {
@@ -58,11 +58,11 @@ func profileWithin(most limits, inputs []Input, baseline string) (*Profile, erro
 		}
 		for _, path := range all {
 			pkg := strings.ReplaceAll(strings.TrimSuffix(filepath.Base(path), ".traces"), "__", "/")
-			under := p.root.child(name).child(clean(pkg))
+			under := p.root.child(name, "run").child(clean(pkg), "package")
 			err := b.traces(path, func(value time.Duration, stack []string) {
 				n := under
 				for _, f := range slices.Backward(stack) {
-					n = n.child(f)
+					n = n.child(f, "function")
 				}
 				n.own += value
 				p.flat[name][stack[0]] += value
@@ -148,23 +148,26 @@ func (b *builder) traces(path string, sample func(time.Duration, []string)) erro
 	return take()
 }
 
-// Write puts folded.txt, flamegraph.html and summary.md into dir.
-func (p *Profile) Write(dir string) error {
-	return write(dir, map[string][]byte{"folded.txt": p.Folded(), "flamegraph.html": p.HTML(), "summary.md": p.Markdown()})
+// Write puts folded.txt, profile.json and summary.md into dir. commit is what was profiled.
+func (p *Profile) Write(dir, commit string) error {
+	return write(dir, map[string][]byte{"folded.txt": p.Folded(), "profile.json": p.JSON(commit), "summary.md": p.Markdown()})
+}
+
+// JSON returns the stacks as a tree, and the comparison with the baseline.
+func (p *Profile) JSON(commit string) []byte {
+	compared := p.compared()
+	if compared != nil {
+		for i := range compared.Functions {
+			c := &compared.Functions[i]
+			c.SharePercent, c.BaselinePercent = milli(c.SharePercent), milli(c.BaselinePercent)
+		}
+	}
+	return File{Version: versionProfile, Kind: kindProfile, Commit: commit, Tree: barred("all", p.root),
+		Baseline: compared, Notes: p.Notes}.encoded()
 }
 
 // Folded returns the tree as folded stacks with their milliseconds.
 func (p *Profile) Folded() []byte { return foldedOf(p.root) }
-
-// HTML returns a page that draws the tree and needs nothing else.
-func (p *Profile) HTML() []byte {
-	return draw(words{
-		Title: "CPU profile",
-		About: "Widths are <strong>CPU time</strong>: a bar is a function with all that it called. The first bars are the " +
-			"kind of run and the package whose tests ran.",
-		Of: "CPU time",
-	}, p.root, p.Notes)
-}
 
 func total(flat map[string]time.Duration) (all time.Duration) {
 	for _, d := range flat {
@@ -201,8 +204,8 @@ func (p *Profile) Markdown() []byte {
 	return b.Bytes()
 }
 
-// grown lists the functions whose share of the first input grew most. Shares are compared, as runners differ in speed.
-func (p *Profile) grown(b *bytes.Buffer) {
+// compared is nil without a baseline. Shares of the first input are compared, as runners differ in speed.
+func (p *Profile) compared() *Comparison {
 	name := ""
 	if len(p.names) > 0 {
 		name = p.names[0]
@@ -210,21 +213,38 @@ func (p *Profile) grown(b *bytes.Buffer) {
 	now := p.flat[name]
 	all, before := total(now), total(p.baseline)
 	if all == 0 || before == 0 {
+		return nil
+	}
+	var changes []Change
+	add := func(f string) {
+		changes = append(changes, Change{f, percent(now[f], all), percent(p.baseline[f], before)})
+	}
+	for f := range now {
+		add(f)
+	}
+	for f := range p.baseline {
+		if _, known := now[f]; !known {
+			add(f)
+		}
+	}
+	grew := func(c Change) float64 { return c.SharePercent - c.BaselinePercent }
+	slices.SortFunc(changes, func(x, y Change) int { return cmp.Or(cmp.Compare(grew(y), grew(x)), cmp.Compare(x.Name, y.Name)) })
+	return &Comparison{Run: name, Functions: changes}
+}
+
+func (p *Profile) grown(b *bytes.Buffer) {
+	compared := p.compared()
+	if compared == nil {
 		b.WriteString("\nNo baseline to compare with.\n")
 		return
 	}
-	grew := func(f string) float64 { return percent(now[f], all) - percent(p.baseline[f], before) }
-	var up []string
-	for f := range now {
-		if grew(f) > 0 {
-			up = append(up, f)
+	fmt.Fprintf(b, "\n## Grew most in %s since the baseline\n\n| Points | Now | Before | Function |\n|---|---|---|---|\n",
+		compared.Run)
+	for _, c := range compared.Functions[:min(listedGrown, len(compared.Functions))] {
+		if c.SharePercent > c.BaselinePercent {
+			fmt.Fprintf(b, "| %.1f | %.1f%% | %.1f%% | %s |\n", c.SharePercent-c.BaselinePercent, c.SharePercent,
+				c.BaselinePercent, code(c.Name))
 		}
-	}
-	slices.SortFunc(up, func(x, y string) int { return cmp.Or(cmp.Compare(grew(y), grew(x)), cmp.Compare(x, y)) })
-	fmt.Fprintf(b, "\n## Grew most in %s since the baseline\n\n| Points | Now | Before | Function |\n|---|---|---|---|\n", name)
-	for _, f := range up[:min(listedGrown, len(up))] {
-		was := percent(p.baseline[f], before)
-		fmt.Fprintf(b, "| %.1f | %.1f%% | %.1f%% | %s |\n", grew(f), percent(now[f], all), was, code(f))
 	}
 }
 

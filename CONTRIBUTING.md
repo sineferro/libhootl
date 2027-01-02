@@ -58,7 +58,7 @@ the one that branch protection requires. The name of each other begins with its 
 - `functional / e2e, release (amd64)`: `make e2e test-action`, and the action itself
 - `functional / release (arm64)`: `make test-action`, and the action itself
 
-The jobs of `make test` and `make race` keep their events, and the job `ci` draws where their time went with
+The jobs of `make test` and `make race` keep their events, and the job `ci` writes where their time went with
 [actions/timings](docs/guides/timings.md).
 
 `make fuzz` runs each fuzz target for a while. Run those whose code you changed.

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Command timings shows where the time of the tests of a run went, from what go test -json writes, and where the CPU time of
-// their profiles went. The actions actions/timings and actions/profile run it in a workflow of GitHub, and the guides
-// docs/guides/timings.md and docs/guides/profile.md say how a project sets them up.
+// Command timings writes where the time of the tests of a run went, from what go test -json writes, and where the CPU time of
+// their profiles went, and draws such a file as a page. The actions actions/timings and actions/profile run it in a workflow
+// of GitHub, and the guides docs/guides/timings.md and docs/guides/profile.md say how a project sets them up.
 package main
 
 import (
@@ -22,8 +22,9 @@ func main() { os.Exit(program.Main(root(), "")) }
 
 func root() *cobra.Command {
 	c := program.New("timings", "Show where the time of tests went",
-		"Timings reads what go test -json writes, and draws a flame graph of it. It draws CPU profiles too.",
-		report(), profile(), record())
+		"Timings writes where the time of tests went, from what go test -json writes, and where their CPU time went, from\n"+
+			"their profiles. It draws such a file as a flame graph.",
+		report(), profile(), draw(), record())
 	c.PersistentPreRunE = program.NoneEmpty
 	return c
 }
@@ -33,9 +34,9 @@ func report() *cobra.Command {
 	var run testRun
 	c := &cobra.Command{
 		Use:   "report [JOB=]PATH...",
-		Short: "Write a flame graph, totals and a summary of test runs",
+		Short: "Write totals and a summary of test runs",
 		Long: `Report reads the files of go test -json of each PATH, which is a file, or a directory whose files end in .json or
-.jsonl. It writes folded.txt, flamegraph.html, totals.json and summary.md into the directory of --out.
+.jsonl. It writes folded.txt, totals.json and summary.md into the directory of --out.
 
 With --jobs, the tree begins at the workflow, its jobs and their steps. The file holds what GitHub's REST API answers for
 the jobs of a run. JOB says which of them wrote a PATH: its name, or that in small letters with a hyphen between the
@@ -48,7 +49,7 @@ package and nothing that it printed, 20 of them at most. Without it nothing is s
 			if err != nil {
 				return exitcode.Usage.Of(err)
 			}
-			if err := r.Write(out); err != nil {
+			if err := r.Write(out, run.commit); err != nil {
 				return err
 			}
 			return tell(c.Context(), r.Failed(), run)
@@ -57,7 +58,7 @@ package and nothing that it printed, 20 of them at most. Without it nothing is s
 	c.Flags().StringVar(&out, "out", "", "the directory to write into")
 	c.Flags().StringVar(&jobs, "jobs", "", "the file of the jobs of the run")
 	c.Flags().StringVar(&run.program, "program", "tests", "the program that the failed tests are of, for Sentry")
-	c.Flags().StringVar(&run.commit, "commit", "unknown", "the commit that they ran on, for Sentry")
+	c.Flags().StringVar(&run.commit, "commit", "unknown", "the commit that they ran on")
 	if err := c.MarkFlagRequired("out"); err != nil {
 		panic(err)
 	}
@@ -78,28 +79,50 @@ func inputs(args []string) []timings.Input {
 }
 
 func profile() *cobra.Command {
-	var out, baseline string
+	var out, baseline, commit string
 	c := &cobra.Command{
 		Use:   "profile [NAME=]PATH...",
-		Short: "Write a flame graph and a summary of CPU profiles",
+		Short: "Write the stacks and a summary of CPU profiles",
 		Long: `Profile reads what go tool pprof -traces -unit=ms prints for CPU profiles. Each PATH is such a file, or a
 directory whose files end in .traces. A file is the profile of one package and is named after it, with __ for each slash.
 NAME says what kind of run its PATHs are of, such as tests or benchmarks.
 
-It writes folded.txt, flamegraph.html and summary.md into the directory of --out. With --baseline, the file of such an
+It writes folded.txt, profile.json and summary.md into the directory of --out. With --baseline, the file of such an
 earlier profile, the summary lists the functions of the first NAME whose share of the CPU time grew most.`,
 		RunE: func(_ *cobra.Command, args []string) error {
 			p, err := timings.BuildProfile(inputs(args), baseline)
 			if err != nil {
 				return exitcode.Usage.Of(err)
 			}
-			return p.Write(out)
+			return p.Write(out, commit)
 		},
 	}
 	c.Flags().StringVar(&out, "out", "", "the directory to write into")
 	c.Flags().StringVar(&baseline, "baseline", "", "the traces of an earlier profile, to compare with")
+	c.Flags().StringVar(&commit, "commit", "unknown", "the commit that was profiled")
 	if err := c.MarkFlagRequired("out"); err != nil {
 		panic(err)
+	}
+	return program.Exits(c)
+}
+
+func draw() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "draw FILE",
+		Short: "Write a page with the flame graph of a file of timings or of a profile",
+		Long: `Draw reads totals.json of report or profile.json of profile, and writes to standard output one page of HTML that
+draws its flame graph and needs nothing else:
+
+  timings draw totals.json > flamegraph.html`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			page, err := timings.Draw(args[0])
+			if err != nil {
+				return exitcode.Usage.Of(err)
+			}
+			_, err = c.OutOrStdout().Write(page)
+			return err
+		},
 	}
 	return program.Exits(c)
 }

@@ -3,6 +3,7 @@
 package timings
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -79,10 +80,14 @@ func TestProfile(t *testing.T) {
 			t.Errorf("the summary lacks %q:\n%s", w, md)
 		}
 	}
-	html := string(p.HTML())
-	if !strings.Contains(html, "<title>CPU profile</title>") || !strings.Contains(html, `"of":"CPU time"`) ||
-		strings.Contains(html, "<!--") || !strings.Contains(html, `"n":"net/wire"`) {
-		t.Errorf("the page is wrong:\n%.600s", html)
+	var got File
+	if err := json.Unmarshal(p.JSON("c"), &got); err != nil {
+		t.Fatal(err)
+	}
+	// What shrank is in the file too.
+	last := got.Baseline.Functions[len(got.Baseline.Functions)-1]
+	if got.Baseline.Run != "tests" || last != (Change{Name: "p.read", SharePercent: 28.571, BaselinePercent: 90}) {
+		t.Errorf("the comparison is %+v", got.Baseline)
 	}
 }
 
@@ -114,6 +119,13 @@ func TestProfileWithout(t *testing.T) {
 			if md := string(p.Markdown()); !strings.Contains(md, w) {
 				t.Errorf("without %s: the summary lacks %q:\n%s", name, w, md)
 			}
+		}
+		var got File
+		if err := json.Unmarshal(p.JSON("c"), &got); err != nil {
+			t.Fatal(err)
+		}
+		if compared := !strings.Contains(string(p.Markdown()), "No baseline"); (got.Baseline != nil) != compared {
+			t.Errorf("without %s: the file compares %+v", name, got.Baseline)
 		}
 		if got := strings.Join(p.Notes, "\n"); got != c.notes {
 			t.Errorf("without %s: notes %q, want %q", name, got, c.notes)

@@ -60,6 +60,13 @@ func TestTheCommandLine(t *testing.T) {
 		{"profile --out p5 none.traces", exitcode.Usage, "none.traces: no such file", ""},
 		{"profile --out p6 --baseline none cpu.traces", exitcode.Usage, "no such file", ""},
 		{"profile --out p7 --baseline= cpu.traces", exitcode.Usage, "--baseline is given and empty", ""},
+		{"report --out d1 --commit 0a1b2c3 a.json", exitcode.Done, "", "p;TestA 1000\n"},
+		{"profile --out d2 --commit 0a1b2c3 tests=cpu.traces", exitcode.Done, "", "tests;cpu;main.main 10\n"},
+		{"draw d1/totals.json", exitcode.Done, "<title>Test timings</title>", ""},
+		{"draw d2/profile.json", exitcode.Done, "<title>CPU profile</title>", ""},
+		{"draw a.json", exitcode.Usage, "a.json: not a file of timings", ""},
+		{"draw none", exitcode.Usage, "no such file", ""},
+		{"draw", exitcode.Usage, "accepts 1 arg", ""},
 		{"record deep/er/t.json", exitcode.Done, "ok  \tp\t1.0s\n", ""},
 		{"record", exitcode.Usage, "accepts 1 arg", ""},
 		{"record .", exitcode.Usage, "is a directory", ""},
@@ -76,6 +83,14 @@ func TestTheCommandLine(t *testing.T) {
 				t.Errorf("timings %s: %q %v, want %q", c.line, text, err, c.stacks)
 			}
 		}
+	}
+	for _, path := range []string{"d1/totals.json", "d2/profile.json"} {
+		if text, err := os.ReadFile(path); !strings.Contains(string(text), `"commit":"0a1b2c3"`) {
+			t.Errorf("%s has not the commit: %q %v", path, text, err)
+		}
+	}
+	if pages, err := filepath.Glob("*/*.html"); err != nil || len(pages) != 0 {
+		t.Errorf("pages were written: %q %v", pages, err)
 	}
 	if text, err := os.ReadFile("deep/er/t.json"); string(text) != passed {
 		t.Errorf("record kept %q %v", text, err)

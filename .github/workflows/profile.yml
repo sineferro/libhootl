@@ -22,6 +22,6 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - run: make profile
-      # What was profiled is drawn also if a test failed.
+      # What was profiled is written also if a test failed.
       - uses: ./actions/profile
         if: ${{ !cancelled() }}

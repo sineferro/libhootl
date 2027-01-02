@@ -1,5 +1,5 @@
 name: CPU profiles
-description: Draws where the CPU time of the tests and benchmarks of this run went, from their CPU profiles
+description: Writes where the CPU time of the tests and benchmarks of this run went, from their CPU profiles
 inputs:
   tests:
     description: The directory of the CPU profiles of the tests, one file PACKAGE.pb.gz for each package, with __ for each slash
@@ -23,7 +23,7 @@ runs:
       with:
         go-version-file: ${{ github.action_path }}/../../go.mod
         cache: false
-    # Nothing here fails the job: what cannot be had is told, and the rest is drawn.
+    # Nothing here fails the job: what cannot be had is told, and the rest is written.
     - id: report
       shell: bash
       env:
@@ -42,7 +42,7 @@ runs:
         echo "out=$out" >> "$GITHUB_OUTPUT"
         # What pprof says of binaries that it does not have is of no use, so its words are shown only where it fails.
         pprof() { go tool pprof "$@" 2> "$work/log" || { cat "$work/log"; return 1; }; }
-        args=(profile "--out=$out")
+        args=(profile "--out=$out" "--commit=$GITHUB_SHA")
         for kind in tests benchmarks; do
           dir=$TESTS
           [[ $kind == tests ]] || dir=$BENCHMARKS

@@ -130,6 +130,13 @@ func TestTheAction(t *testing.T) {
 		if err != nil || string(stacks) != c.stacks {
 			t.Errorf("%q failing: uploaded %q %v, want %q", c.fail, stacks, err, c.stacks)
 		}
+		file, err := os.ReadFile(filepath.Join(run, "timings", "totals.json"))
+		if !strings.Contains(string(file), `"commit":"0a1b2c3"`) {
+			t.Errorf("%q failing: the file is %q %v", c.fail, file, err)
+		}
+		if pages, err := filepath.Glob(filepath.Join(run, "timings", "*.html")); err != nil || len(pages) != 0 {
+			t.Errorf("%q failing: pages were uploaded: %q %v", c.fail, pages, err)
+		}
 		if text, err := os.ReadFile(summary); err != nil || !strings.Contains(string(text), "# Test timings") {
 			t.Errorf("%q failing: the summary is %q %v", c.fail, text, err)
 		}

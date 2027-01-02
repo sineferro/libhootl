@@ -5,6 +5,7 @@ package timings
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -220,13 +221,13 @@ func TestTheTotals(t *testing.T) {
 		"40 run p TestB", "71 fail p TestB 31", "71 run p TestC", "71 run p TestC/y",
 		"71 fail p TestC/y 0", "71 fail p TestC 0", "72 fail p - 72")
 	r := build(t, "", [2]string{"a", one}, [2]string{"b", one})
-	var got Totals
-	if err := json.Unmarshal(r.JSON(), &got); err != nil {
+	var got File
+	if err := json.Unmarshal(r.JSON("c"), &got); err != nil {
 		t.Fatal(err)
 	}
-	want := Totals{Version: 1, Packages: []Package{{ImportPath: "p", WorkSeconds: 144, ElapsedSeconds: 144, Tests: 10,
-		Slowest: []Slow{{"TestA/x", 40}, {"TestA/x", 40}, {"TestB", 31}, {"TestB", 31}}}}}
-	if g, w := fmt.Sprintf("%+v", got), fmt.Sprintf("%+v", want); g != w {
+	want := []Package{{ImportPath: "p", WorkSeconds: 144, ElapsedSeconds: 144, Tests: 10,
+		Slowest: []Slow{{"TestA/x", 40}, {"TestA/x", 40}, {"TestB", 31}, {"TestB", 31}}}}
+	if g, w := fmt.Sprintf("%+v", got.Packages), fmt.Sprintf("%+v", want); g != w {
 		t.Errorf("totals:\n%s\nwant\n%s", g, w)
 	}
 	s := string(r.Markdown())
@@ -247,27 +248,57 @@ func TestTheTotals(t *testing.T) {
 	}
 }
 
-func TestWhatIsWritten(t *testing.T) {
-	in := stream("0 start p", "0 run p TestA</script>", "1 pass p TestA</script> 1", "1 pass p - 2")
-	r := build(t, "", [2]string{"j", in})
-	page := string(r.HTML())
-	if strings.Count(page, "</script>") != 2 || strings.Contains(page, "src=") {
-		t.Error("a name ends the script of the page, or the page loads something")
+// written returns the names and texts of the files of a directory.
+func written(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	all, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	var dirs []string
+	texts := map[string]string{}
+	for _, f := range all {
+		text, err := os.ReadFile(filepath.Join(dir, f.Name()))
+		if err != nil || len(text) == 0 {
+			t.Errorf("%s: empty: %v", f.Name(), err)
+		}
+		texts[f.Name()] = string(text)
+	}
+	return texts
+}
+
+// What is written is data: no page is among the files.
+func TestWhatIsWritten(t *testing.T) {
+	in := stream("0 start p", "0 run p TestA", "1 pass p TestA 1", "1 pass p - 2")
+	var dirs []map[string]string
 	for range 2 {
 		dir := t.TempDir()
-		if err := build(t, "", [2]string{"j", in}).Write(dir); err != nil {
+		if err := build(t, "", [2]string{"j", in}).Write(dir, "c"); err != nil {
 			t.Fatal(err)
 		}
-		dirs = append(dirs, dir)
+		dirs = append(dirs, written(t, dir))
 	}
-	for _, name := range []string{"folded.txt", "flamegraph.html", "totals.json", "summary.md"} {
-		a, errA := os.ReadFile(filepath.Join(dirs[0], name))
-		b, errB := os.ReadFile(filepath.Join(dirs[1], name))
-		if errA != nil || errB != nil || len(a) == 0 || string(a) != string(b) {
-			t.Errorf("%s: not written, or not the same twice: %v %v", name, errA, errB)
-		}
+	want := []string{"folded.txt", "summary.md", "totals.json"}
+	if got := slices.Sorted(maps.Keys(dirs[0])); !slices.Equal(got, want) || !maps.Equal(dirs[0], dirs[1]) {
+		t.Errorf("written %q, want %q, the same twice", got, want)
+	}
+}
+
+// Waiting is the time that a test stood paused, and no part of its work.
+func TestWaiting(t *testing.T) {
+	r := build(t, "", [2]string{"j", stream("0 start p", "0 run p TestA", "0 pause p TestA", "0 run p TestB",
+		"0 pause p TestB", "2 cont p TestA", "3 cont p TestA", "3 pass p TestA 1", "5 fail p - 5")})
+	var got File
+	if err := json.Unmarshal(r.JSON("c"), &got); err != nil {
+		t.Fatal(err)
+	}
+	var waits []string
+	for _, b := range got.Tree.Children[0].Children {
+		waits = append(waits, fmt.Sprint(b.Name, " ", b.Waiting, " ", b.Seconds))
+	}
+	// TestB never went on: it waited until the end, and did nothing.
+	want := []string{"(outside tests: start-up, TestMain) 0 4", "TestA 2 1", "TestB 5 0"}
+	if !slices.Equal(waits, want) || got.Packages[0].WaitingSeconds != 7 {
+		t.Errorf("waiting and seconds %q, want %q; of the package %v", waits, want, got.Packages[0].WaitingSeconds)
 	}
 }
 
@@ -326,9 +357,14 @@ func FuzzRead(f *testing.F) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.JSON()
+		written := filepath.Join(t.TempDir(), "totals.json")
+		if err := os.WriteFile(written, r.JSON("c"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Draw(written); err != nil {
+			t.Errorf("what is written cannot be drawn: %v", err)
+		}
 		r.Markdown()
-		r.HTML()
 		for _, line := range strings.Split(string(r.Folded()), "\n") {
 			if strings.Contains(line, " -") {
 				if i := strings.LastIndex(line, " "); strings.HasPrefix(line[i+1:], "-") {

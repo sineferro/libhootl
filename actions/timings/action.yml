@@ -1,5 +1,5 @@
 name: test timings
-description: Draws where the time of the tests of this run went, from the artifacts of go test -json of its jobs
+description: Writes where the time of the tests of this run went, from the artifacts of go test -json of its jobs
 inputs:
   pattern:
     description: Which artifacts have the test output. What stands before the first * is not part of the name of the job
@@ -20,7 +20,7 @@ runs:
       with:
         go-version-file: ${{ github.action_path }}/../../go.mod
         cache: false
-    # Nothing here fails the job: what cannot be had is told, and the rest is drawn.
+    # Nothing here fails the job: what cannot be had is told, and the rest is written.
     - id: report
       shell: bash
       env:

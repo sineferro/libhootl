@@ -44,18 +44,20 @@ type job struct {
 
 // node is one bar. Its width is its own time and that of its children.
 type node struct {
+	kind    string
+	waiting time.Duration // of a test
 	own     time.Duration
 	elapsed time.Duration // of a job, a step or a package
 	kids    map[string]*node
 }
 
-func (n *node) child(name string) *node {
+func (n *node) child(name, kind string) *node {
 	if n.kids == nil {
 		n.kids = map[string]*node{}
 	}
 	c := n.kids[name]
 	if c == nil {
-		c = &node{}
+		c = &node{kind: kind}
 		n.kids[name] = c
 	}
 	return c
@@ -142,7 +144,8 @@ func buildWithin(most limits, inputs []Input, jobsFile string) (*Report, error) 
 			}
 		}
 	}
-	r := &Report{root: &node{}, withJobs: jobsFile != "", packages: map[string]*Package{}, failed: map[[2]string]Failure{}}
+	r := &Report{root: &node{kind: "all"}, withJobs: jobsFile != "", packages: map[string]*Package{},
+		failed: map[[2]string]Failure{}}
 	r.place(b, jobs)
 	r.Notes = b.notes
 	return r, nil
@@ -201,7 +204,7 @@ func (r *Report) place(b *builder, jobs []job) {
 	if len(jobs) > 0 && jobs[0].Workflow != "" {
 		workflow = clean(jobs[0].Workflow)
 	}
-	root := r.root.child(workflow)
+	root := r.root.child(workflow, "workflow")
 	for _, j := range jobs {
 		name := clean(j.Name)
 		packages := byJob[name]
@@ -210,11 +213,11 @@ func (r *Report) place(b *builder, jobs []job) {
 			continue
 		}
 		r.jobs = append(r.jobs, times{name, j.Started, j.Completed})
-		r.addJob(root.child(name), j, name, packages)
+		r.addJob(root.child(name, "job"), j, name, packages)
 	}
 	for _, name := range sortedKeys(byJob) {
 		for _, p := range byJob[name] {
-			r.addPackage(root.child(name), p, name)
+			r.addPackage(root.child(name, "job"), p, name)
 		}
 	}
 }
@@ -250,7 +253,7 @@ func (r *Report) addJob(n *node, j job, name string, packages []*pkgRun) {
 		if elapsed == 0 && len(inStep[i]) == 0 {
 			continue
 		}
-		step := n.child(clean(s.Name))
+		step := n.child(clean(s.Name), "step")
 		step.elapsed += elapsed
 		if len(inStep[i]) == 0 {
 			step.own += elapsed
@@ -262,11 +265,11 @@ func (r *Report) addJob(n *node, j job, name string, packages []*pkgRun) {
 			spans = append(spans, span{p.first, p.last})
 		}
 		if rest := elapsed - union(spans); rest > 0 {
-			step.child(outsidePackages).own += rest
+			step.child(outsidePackages, "rest").own += rest
 		}
 	}
 	if rest := j.elapsed() - steps; rest > 0 && len(j.Steps) > 0 {
-		n.child(betweenSteps).own += rest
+		n.child(betweenSteps, "rest").own += rest
 	}
 }
 
@@ -296,7 +299,7 @@ func (r *Report) addPackage(parent *node, p *pkgRun, jobName string) {
 		total = &Package{ImportPath: p.name, Slowest: []Slow{}}
 		r.packages[p.name] = total
 	}
-	n := parent.child(p.name)
+	n := parent.child(p.name, "package")
 	before := n.width()
 	n.elapsed += p.elapsed
 	total.ElapsedSeconds += p.elapsed.Seconds()
@@ -335,11 +338,13 @@ func (r *Report) addPackage(parent *node, p *pkgRun, jobName string) {
 	told := false
 	for _, name := range names {
 		t, up := p.tests[name], above[name]
-		parentNode, short := n, name
+		parentNode, short, kind := n, name, "test"
 		if up != "" {
-			parentNode, short = at[up], name[len(up)+1:]
+			parentNode, short, kind = at[up], name[len(up)+1:], "subtest"
 		}
-		at[name] = parentNode.child(short)
+		at[name] = parentNode.child(short, kind)
+		at[name].waiting += t.waited
+		total.WaitingSeconds += t.waited.Seconds()
 		own := max(0, t.work-taken[name])
 		at[name].own += own
 		r.tests = append(r.tests, measured{job: jobName, pkg: p.name, name: name, own: own, total: t.work,
@@ -357,7 +362,7 @@ func (r *Report) addPackage(parent *node, p *pkgRun, jobName string) {
 		r.fail(p, "")
 	}
 	if rest := p.elapsed - union(p.running); rest > 0 {
-		n.child(outsideTests).own += rest
+		n.child(outsideTests, "rest").own += rest
 	}
 	total.WorkSeconds += float64(n.width()-before) / 1000
 }

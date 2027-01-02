@@ -69,7 +69,7 @@ func TestTheProfileAction(t *testing.T) {
 		"two packages": {tests: "two", benchmarks: "gone",
 			stacks:  []string{"tests;net/wire;main.main;p.read 30", "tests;redfish;main.main;p.get 10"},
 			summary: []string{"| 75.0% | 30 ms | `p.read` |", "No baseline to compare with."},
-			files:   []string{"flamegraph.html", "profile-tests.pb.gz", "top.txt"}},
+			files:   []string{"profile.json", "profile-tests.pb.gz", "top.txt"}},
 		"benchmarks and a baseline": {tests: "two", benchmarks: "bench", baseline: before,
 			stacks: []string{"benchmarks;plant;main.main;p.step 20", "tests;net/wire;main.main;p.read 30",
 				"tests;redfish;main.main;p.get 10"},
@@ -94,6 +94,7 @@ func TestTheProfileAction(t *testing.T) {
 		cmd := exec.Command(player, append(append(append([]string{"start"}, use...),
 			filepath.Join(run, "record"), "../../actions/profile"), inputs...)...)
 		cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "BEFORE="+c.last,
+			"GITHUB_SHA=0a1b2c3",
 			"GITHUB_WORKFLOW_REF=o/r/.github/workflows/profile.yml@refs/heads/main",
 			"UPLOADED="+run, "RUNNER_TEMP="+run, "GITHUB_WORKSPACE="+run, "GITHUB_STEP_SUMMARY="+summary, "GITHUB_REPOSITORY=o/r")
 		out, err := cmd.CombinedOutput()
@@ -112,6 +113,13 @@ func TestTheProfileAction(t *testing.T) {
 			if got := strings.Split(strings.TrimSpace(string(text)), "\n"); !slices.Equal(got, c.stacks) {
 				t.Errorf("%s: folded %q %v, want %q", name, got, err, c.stacks)
 			}
+		}
+		if pages, err := filepath.Glob(filepath.Join(uploaded, "*.html")); err != nil || len(pages) != 0 {
+			t.Errorf("%s: pages were uploaded: %q %v", name, pages, err)
+		}
+		file, err := os.ReadFile(filepath.Join(uploaded, "profile.json"))
+		if !strings.Contains(string(file), `"commit":"0a1b2c3"`) {
+			t.Errorf("%s: the file is %q %v", name, file, err)
 		}
 		text, err := os.ReadFile(summary)
 		for _, w := range c.summary {

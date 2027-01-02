@@ -35,9 +35,9 @@ that there are guides, and pages about the whole.
 - [Tests of code that waits](docs/guides/tests.md) says how a test does without sleeping.
 - [A release of a program](docs/guides/release.md) says how a project stamps, checks and describes what it releases.
 - [A program in a workflow of GitHub](docs/guides/run-release.md) says how a job runs the program of a release beside its steps.
-- [Where the time of tests goes](docs/guides/timings.md) says how a workflow draws a flame graph of its test runs, and tells
-  a Sentry of the tests that failed.
-- [Where the CPU time of tests goes](docs/guides/profile.md) says how a workflow draws their CPU profiles.
+- [Where the time of tests goes](docs/guides/timings.md) says how a workflow writes the times of its test runs, and tells a
+  Sentry of the tests that failed.
+- [Where the CPU time of tests goes](docs/guides/profile.md) says how a workflow writes those of their CPU profiles.
 - [Architecture](docs/architecture.md) has the groups of packages, and which one to take where two look alike.
 - [Design decisions](docs/design-decisions.md) has what the packages hold to, and why.
 - [Implementation notes](docs/implementation-notes.md) has how the harder packages work, and what not to simplify.
@@ -232,9 +232,9 @@ with.
 | What | What it is for |
 |---|---|
 | `actions/run-release` | An action: fetches the program of a release, checks it, and runs it for the steps after it until the job ends |
-| `actions/timings` | An action: draws a flame graph of where the time of the tests of a run went, and lists the slowest |
-| `actions/profile` | An action: draws a flame graph of the CPU profiles of a run, and says which functions grew |
-| `cmd/timings` | The command that `actions/timings` and `actions/profile` run. It also keeps the events of `go test -json` in a file, and shows them as text |
+| `actions/timings` | An action: writes where the time of the tests of a run went, and lists the slowest |
+| `actions/profile` | An action: writes where the CPU time of a run went, and says which functions grew |
+| `cmd/timings` | The command that `actions/timings` and `actions/profile` run. It draws their files as a page by hand, and keeps the events of `go test -json` in a file |
 
 ## Licence
 

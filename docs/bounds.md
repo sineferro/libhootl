@@ -247,7 +247,8 @@ What is over a limit is dropped or refused, and told to `Config.Log` once for ea
 ## Test timings
 
 `timings report` ends with an error past the limits of all its input, and so does the reader of the jobs of a run. A line
-that is too long is left out and told. `timings record` shows what the tests hold back at once past the last limit.
+that is too long is left out and told. `timings draw` refuses a file past its limit. `timings record` shows what the tests
+hold back at once past the last limit.
 
 | What | At most | Constant |
 |---|---|---|
@@ -258,5 +259,6 @@ that is too long is left out and told. `timings record` shows what the tests hol
 | The name of a package, test, job or step, in bytes, past which it is cut | 1000 | `timings.maxName` |
 | The file of the jobs of a run | 16 MiB | `timings.maxJobs` |
 | Calls of one stack of a CPU profile, past which its outermost are left out | 512 | `timings.maxFrames` |
+| A file of timings or of a profile that is drawn | 256 MiB | `timings.maxFile` |
 | Output that is held of tests that have not ended | 16 MiB | `timings.maxHeld` |
 | Failed tests that are told to a Sentry one by one, before one event says how many more | 20 | `timings.MaxTold` |
