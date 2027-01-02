@@ -12,7 +12,8 @@
 // To use it, list the calls in a Config, and pass that to New. Then serve Handler, or Open where no token is needed.
 //
 // Huma creates its errors by functions that are global to the process. This package does not change them, because a program may
-// serve two APIs. Each API turns the errors of huma into its own refusals just before they are written.
+// serve two APIs. Each API turns the errors of huma into its own refusals just before they are written. So a program must not
+// set huma.NewError or huma.NewErrorWithContext, as for an API of its own: the refusals here are made from what those make.
 package operator
 
 import (

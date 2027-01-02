@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/json"
 	"net/http"
 	"path"
 	"slices"
@@ -46,31 +47,76 @@ func (a *API) Handler(t Tokens) http.Handler {
 	if t.Admin == nil {
 		panic("operator: there is no token that may do everything")
 	}
+	if a.config.ReadOnly == "" {
+		t.Readers = nil
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		scheme, given, _ := strings.Cut(r.Header.Get("Authorization"), " ")
-		got := sha256.Sum256([]byte(given)) // the time must not tell the length either
-		bears := strings.EqualFold(scheme, "Bearer") && given != ""
-		admin := sha256.Sum256([]byte(t.Admin()))
-		is, reads := subtle.ConstantTimeCompare(got[:], admin[:]), 0
-		if bears && is == 0 && t.Readers != nil && a.config.ReadOnly != "" { // a slow file of readers must not delay the admin
-			for _, token := range t.Readers() { // compare all, or the time would tell which one it was
-				one := sha256.Sum256([]byte(token))
-				reads |= subtle.ConstantTimeCompare(got[:], one[:])
-			}
-		}
 		ctx := r.Context()
-		switch {
-		case !bears || is|reads == 0:
-			w.Header().Set("WWW-Authenticate", "Bearer")
-			w.WriteHeader(http.StatusUnauthorized)
+		switch t.of(r) {
+		case nobody:
+			unauthorized(w)
 			return
-		case is == 1:
+		case admin:
 			ctx = context.WithValue(ctx, everything{}, true)
-		case t.Reader != nil:
-			ctx = t.Reader(ctx)
+		case reader:
+			if t.Reader != nil {
+				ctx = t.Reader(ctx)
+			}
 		}
 		a.serve(w, r.WithContext(ctx))
 	})
+}
+
+// Admins serves h to the token of Admin alone, for what is no call of an API. A request with a token that may only read gets
+// 403 with the reason ReadOnly, and any other one 401, as from Handler. t.Admin must not be nil.
+func (t Tokens) Admins(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch t.of(r) {
+		case nobody:
+			unauthorized(w)
+		case reader:
+			w.Header().Set("Content-Type", jsonType)
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(Refusal{Status: http.StatusForbidden, Reason: ReadOnly}) // the client is gone
+		case admin:
+			h.ServeHTTP(w, r)
+		}
+	})
+}
+
+// whose is the token that a request has.
+type whose int
+
+const (
+	nobody whose = iota
+	admin
+	reader
+)
+
+func (t Tokens) of(r *http.Request) whose {
+	scheme, given, _ := strings.Cut(r.Header.Get("Authorization"), " ")
+	got := sha256.Sum256([]byte(given)) // the time must not tell the length either
+	bears := strings.EqualFold(scheme, "Bearer") && given != ""
+	everythings := sha256.Sum256([]byte(t.Admin()))
+	is, reads := subtle.ConstantTimeCompare(got[:], everythings[:]), 0
+	if bears && is == 0 && t.Readers != nil { // a slow file of readers must not delay the admin
+		for _, token := range t.Readers() { // compare all, or the time would tell which one it was
+			one := sha256.Sum256([]byte(token))
+			reads |= subtle.ConstantTimeCompare(got[:], one[:])
+		}
+	}
+	switch {
+	case !bears || is|reads == 0:
+		return nobody
+	case is == 1:
+		return admin
+	}
+	return reader
+}
+
+func unauthorized(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", "Bearer")
+	w.WriteHeader(http.StatusUnauthorized)
 }
 
 // Open serves the API without tokens: every client may do everything. Use it on a Unix socket, where the permissions of the file

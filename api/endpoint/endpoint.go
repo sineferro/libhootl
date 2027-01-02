@@ -59,6 +59,10 @@ type Config struct {
 	InsecureFiles bool // accept files of tokens and a key that other users can read or write
 	PlainText     bool // accept an address that other computers can reach although there is no certificate
 
+	// Profiles serves Go's profiles at /debug/pprof/, before the handler of Serve, to the token that may do everything, and with
+	// NoTokens to all. Programs set it by their switch NAME_PROFILES, which package watch reads.
+	Profiles bool
+
 	Log *slog.Logger // gets what goes wrong while the server runs, nil to log nothing
 }
 
@@ -153,6 +157,9 @@ func (s *Server) Tokens() operator.Tokens { return operator.Tokens{Admin: s.admi
 //
 // Serve does not look at tokens. The handler has to do it, as api.Handler(server.Tokens()) does.
 func (s *Server) Serve(ctx context.Context, handler http.Handler) error {
+	if s.config.Profiles {
+		handler = s.profiled(handler)
+	}
 	return httpserver.Serve(ctx, s.l, httpserver.Config{Handler: handler, TLS: s.tls, PlainText: s.config.PlainText,
 		Log: s.config.Log, Grace: grace})
 }

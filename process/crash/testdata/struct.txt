@@ -1,0 +1,5 @@
+panic: (main.room) 0x48ee98
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:30 +0x5da

@@ -301,6 +301,35 @@ ask a `Format` method of a field that is not exported.
 padding where none is needed, and some write another number of an enterprise into a pong. Each such exception has a comment
 where it is made. Do not add one without.
 
+## SNMP: net/snmp
+
+**Guarantee.** A SET is done as a whole or not at all, and a walk ends.
+
+**How.** The agent asks `View.Check` about all bindings before the commit, and also asks before it whether the answer can be
+sent. A `Next` that does not go forward is answered with `genErr`.
+
+**Trap.** A bulk answer is cut where it no longer fits. One that is cut before its first binding would have a walk ask for the
+same again, without end and without a word, so it is `tooBig`.
+
+**Trap.** A SET that is done and then answered with `tooBig` looks to the client like one that was not done. So the size is
+looked at first.
+
+**Guarantee.** A user of version 3 is served only at its own level, and no password or key is printed.
+
+**Trap.** RFC 3414 leaves it to access control to refuse a level that is too low, and there is none here. So a message without
+the proof or the privacy that its user has is refused as an unsupported level, as is one with more.
+
+**Trap.** The size of an answer is asked for before it is written, once for each binding of a bulk answer. So it is counted,
+not found by writing, and everything around the PDU, time and boots included, is set before the count.
+
+**Trap.** The report of a time that is out of the window is signed, as a client takes no time from one that is not. A program
+sends boots and time 0 at first and relies on it.
+
+**Trap.** RFC 7860 and RFC 3826 have no vectors. The tests have requests that net-snmp sent instead.
+
+**Trap.** Some programs write a number without the leading zero that keeps it positive, such as ff ff ff ff for a Gauge32. It
+is read as meant.
+
 ## A question that is too large: api/gqlguard
 
 **Guarantee.** No question takes long or gets a very large answer.
@@ -313,3 +342,21 @@ So the first step is needed, although it looks like a second count of the same.
 
 **Trap.** A name that the client gives a field is in the answer wherever that field is. So long names and many of them make each
 visit count for more.
+
+## Profiles beside an API: api/endpoint
+
+Importing `net/http/pprof` registers its handlers on `http.DefaultServeMux`, with the command line, and without a token. So no
+program here may serve that mux: `endpoint` has its own, serves the profiles behind the token only, and answers 404 for the
+command line.
+
+## Events for a Sentry: net/sentry
+
+- Sentry's library adds to every event what it finds out: the name of the computer, the modules of the binary, the system and
+  the device. `BeforeSend` therefore makes a new event from `Event` and takes two things of the library's: the random ID and its
+  own name. Removing the integrations alone would leave the host name.
+- The library reads `SENTRY_DSN`, `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` for what is left empty, and without a release it runs
+  `git`. So all are set, and with no DSN no client is made.
+- It takes `sent_at` from `time.Now`, in the local time, which has the zone of the computer. The watcher sets `time.Local` to UTC.
+- Its transport for one request at a time has a method with a context, which its interface does not have. `bounded` calls it.
+- Sentry wants the frames with the oldest call first, and a crash text has the newest first.
+- The test of a whole request is what finds a new member after an update of the library. Do not loosen it to a search.

@@ -2,10 +2,13 @@
 
 <img src="docs/libhootl.svg" alt="" width="150" align="right">
 
-[![ci][ci badge]][ci] [![release][release badge]][releases] [![tools][tools badge]][tools releases]
+[![ci][ci badge]][ci]
+[![Belfry Nightly][nightly badge]][nightly] [![release][release badge]][releases] [![tools][tools badge]][tools releases]
 
 [ci badge]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://github.com/sineferro/libhootl/actions/workflows/ci.yml?query=branch%3Amain
+[nightly badge]: https://github.com/sineferro/belfry/actions/workflows/nightly.yml/badge.svg?branch=main
+[nightly]: https://github.com/sineferro/belfry/actions/workflows/nightly.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/libhootl
 [releases]: https://github.com/sineferro/libhootl/releases
 [tools badge]: https://img.shields.io/github/v/release/sineferro/libhootl?filter=tools%2F*&label=Tools%20Release
@@ -32,6 +35,9 @@ that there are guides, and pages about the whole.
 - [Tests of code that waits](docs/guides/tests.md) says how a test does without sleeping.
 - [A release of a program](docs/guides/release.md) says how a project stamps, checks and describes what it releases.
 - [A program in a workflow of GitHub](docs/guides/run-release.md) says how a job runs the program of a release beside its steps.
+- [Where the time of tests goes](docs/guides/timings.md) says how a workflow writes the times of its test runs, and tells a
+  Sentry of the tests that failed.
+- [Where the CPU time of tests goes](docs/guides/profile.md) says how a workflow writes those of their CPU profiles.
 - [Architecture](docs/architecture.md) has the groups of packages, and which one to take where two look alike.
 - [Design decisions](docs/design-decisions.md) has what the packages hold to, and why.
 - [Implementation notes](docs/implementation-notes.md) has how the harder packages work, and what not to simplify.
@@ -64,6 +70,7 @@ that there are guides, and pages about the whole.
 | `api/eventlog` | Keeps the newest events of a program under numbers. A client goes on from the last number that it has read, can wait for the next event, and is told when it has missed some |
 | `api/driven` | The rules between a simulator and the program that drives it: numbers by which nothing is done twice, a parent that is missed, a time that goes by a line, a hold for snapshots of one instant |
 | `api/validity` | Keeps the reasons why a run of a program is not valid. Each holds from the event that raised it until an operator who has read that event accepts it |
+| `api/ended` | The message by which a program that has ended is told of: how it ended, its exit code, and the text of its crash |
 
 ## JSON
 
@@ -96,6 +103,9 @@ that there are guides, and pages about the whole.
 | Package | What it is for |
 |---|---|
 | `process/group` | Runs a program together with everything it starts, and ends all of it together. A reaper does so if the calling program is killed. It never kills a process that is not its own |
+| `process/crash` | Reads the text of a crash of a Go program: its first line, what kind it is, and its stack without arguments and directories |
+| `process/watch` | Tells somebody how a program ended, also by a crash or a kill: a second process of the same binary watches by a pipe, and process 1 of a container becomes a small init. Can tell a Sentry of the errors too. Off unless a variable of the environment asks for it |
+| `process/caught` | Where a program that recovers from a panic tells of it: its kind and stack, each once, 16 in a run. Does nothing unless somebody asks |
 
 ## Connections
 
@@ -104,12 +114,16 @@ that there are guides, and pages about the whole.
 | `net/wire` | Reads and writes HTTP/1.1 with every header line exactly as it was sent: order, case and duplicates. For a proxy that records, or a server that imitates a device |
 | `net/rmcp` | IPMI over LAN, for a BMC or a remote console: reads and writes its datagrams, and encrypts and authenticates RMCP+ sessions |
 | `net/rmcp/rmcptest` | A remote console for testing a server of IPMI over LAN. It can break the protocol on purpose |
+| `net/snmp` | An SNMP agent of versions 2c and 3, for a simulated device: Get, GetNext, GetBulk and Set, all or nothing |
 | `net/iblink` | The packets and commands between a simulated InfiniBand port and its switch, each in a UDP datagram, in the format of the driver [pib](https://github.com/nminoru/pib) |
 | `net/httpserver` | Serves a small HTTP API until a context ends, and leaves nothing running. It limits connections and slow clients, and refuses plain text that other computers can reach |
 | `net/listen` | Opens a listener at the `IP:PORT` or `unix:/path` that a user gives. It refuses addresses that other computers can reach, unless they are allowed |
 | `net/tlscert` | Makes a self-signed certificate whose key exists only in memory. Reads the certificates in a file, and refuses broken or expired ones |
 | `net/tlsfiles` | Configures the TLS of a server from files that may be renewed while it runs |
 | `net/unixsocket` | Makes a unix socket, for connections or datagrams, that only its owner can open. It replaces one that a killed program left behind |
+| `net/sentry` | Tells a Sentry of one error, by Sentry's library, and sends nothing but what an allow list names |
+| `net/sentry/sentrytest` | A Sentry for tests, which keeps every byte that it is sent |
+| `net/tap` | Takes a tap interface that somebody made beforehand, and says for a person why it cannot. It never makes one. Linux only |
 
 ## IPMI
 
@@ -125,9 +139,10 @@ The sessions over a network are in `net/rmcp`, and the way between a server and 
 
 | Package | What it is for |
 |---|---|
-| `redfish` | The rules of Redfish for the bodies and URLs of a service: finds links, reads queries, does `$expand`, reads the properties that a PATCH sets |
+| `redfish` | The rules of Redfish for the bodies and URLs of a service: finds links, reads queries, does `$expand`, reads the properties that a PATCH sets, says which tags an `If-Match` names |
 | `redfish/dmtf` | What DMTF's schemas and messages say: whether a name is standard, whether a property is read-only, the text of a message. Has the data in it, and a program gets only what it asks for |
-| `redfish/redfishtest` | The bodies of a complete Redfish service for tests: DMTF's example of a rack server |
+| `redfish/service` | A small Redfish service that a simulator puts its resources into: logins, roles, actions, `$expand`, `$select`, ETags and DMTF's errors |
+| `redfish/redfishtest` | The bodies of a complete Redfish service for tests, DMTF's example of a rack server, and a check that a body has only what its schema has |
 
 ## Secrets in what is written
 
@@ -167,8 +182,9 @@ The sessions over a network are in `net/rmcp`, and the way between a server and 
 
 | Package | What it is for |
 |---|---|
-| `qemu/child` | Runs a QEMU as a child, with its monitor and its console on inherited streams, and ends all that it started. It does not outlive the calling program, even if that is killed |
+| `qemu/child` | Runs a QEMU as a child, with its monitor and its console on inherited streams, and ends all that it started. It does not outlive the calling program, even if that is killed. Also the arguments for its streams and accelerators, and a buffer of the newest text of a console |
 | `qemu/qmp` | Controls a running QEMU through its monitor: runs commands and receives events |
+| `qemu/qemutest` | A fake QEMU for tests of what runs one: the test binary plays the monitor and the console as a script or a recording says, and a project adds its own devices |
 
 ## Devices for a machine in QEMU
 
@@ -216,6 +232,9 @@ with.
 | What | What it is for |
 |---|---|
 | `actions/run-release` | An action: fetches the program of a release, checks it, and runs it for the steps after it until the job ends |
+| `actions/timings` | An action: writes where the time of the tests of a run went, and lists the slowest |
+| `actions/profile` | An action: writes where the CPU time of a run went, and says which functions grew |
+| `cmd/timings` | The command that `actions/timings` and `actions/profile` run. It draws their files as a page by hand, and keeps the events of `go test -json` in a file |
 
 ## Licence
 

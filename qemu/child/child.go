@@ -3,9 +3,7 @@
 // Package child runs a QEMU as a child of the calling process, and makes sure that it does not outlive that.
 //
 // The program inherits two streams, so there are no sockets on the disk to clean up: MonitorFD is for its monitor and
-// ConsoleFD for its console. Tell QEMU of them in its arguments, for example:
-//
-//	-chardev socket,id=qmp,fd=3 -object monitor-qmp,id=mon0,chardev=qmp -chardev socket,id=con,fd=4 -serial chardev:con
+// ConsoleFD for its console. Streams returns the arguments that tell QEMU of them.
 //
 // Start runs the program. Give its Monitor to qmp.New, and call Finish in the end, also if the program has ended by itself.
 //

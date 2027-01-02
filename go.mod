@@ -4,6 +4,7 @@ go 1.27
 
 require (
 	github.com/danielgtaylor/huma/v2 v2.41.0
+	github.com/getsentry/sentry-go v0.50.1
 	github.com/graph-gophers/graphql-go v1.11.3
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
@@ -14,4 +15,7 @@ require (
 	golang.org/x/sys v0.51.0
 )
 
-require github.com/inconshreveable/mousetrap v1.1.0 // indirect
+require (
+	github.com/inconshreveable/mousetrap v1.1.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
+)

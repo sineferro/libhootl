@@ -1,0 +1,5 @@
+panic: runtime error: makeslice: len out of range
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:52 +0x17a

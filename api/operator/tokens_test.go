@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -146,4 +147,24 @@ func TestReadersInTheDocument(t *testing.T) {
 	if _, is := op.(map[string]any)[forReaders]; is {
 		t.Error("an API without readers tells of them")
 	}
+}
+
+// An API without calls for readers has nothing to settle while it answers: many requests at once share its tokens.
+func TestManyAtOnceWithoutReaders(t *testing.T) {
+	c := testConfig()
+	c.ReadOnly = ""
+	h := New(c).Handler(Tokens{Admin: always(testToken), Readers: func() []string { return []string{"a-token-that-reads"} }})
+	var all sync.WaitGroup
+	for range 8 {
+		all.Go(func() {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v0/none", nil)
+			r.Header.Set("Authorization", "Bearer a-token-that-reads")
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != http.StatusUnauthorized {
+				t.Errorf("a token that may only read gets %d", w.Code)
+			}
+		})
+	}
+	all.Wait()
 }

@@ -27,6 +27,9 @@ ends the context of a command at a signal, and gives each error an exit code. An
 command says which errors are the user's: `exitcode.Usage.Of(err)` makes one a 2. A command that returns `ctx.Err()`
 after a signal ends with "interrupted" and 130.
 
+Its `main` ends with `watch.Run` around `program.Main`, so that [a URL can learn how it ended](watching.md), if `LAMP_TELL` asks
+for that.
+
 `program.NoneEmpty` refuses an option that is given but empty. A script that writes `--state "$STATE"` and has not set the
 variable would otherwise lose its state without a word.
 
@@ -51,6 +54,29 @@ slow part of a start, so that a mistake shows at once.
 
 When everything is ready, the program prints one line of JSON with `server.Ready()`. Whoever started the program waits for that
 line and reads the address in it. So the program can take any free port, and nobody has to guess when it is up.
+
+## Profiles of a running program
+
+Where does a program that serves spend its time, and what does it hold? With `Config.Profiles` the place of the API also serves
+Go's profiles at `/debug/pprof/`, before your own handler. It is off unless asked for. A program gives its switch, which
+`process/watch` reads: `LAMP_PROFILES=yes`, named after the program. It is one line, as the example has it:
+
+```go
+at.Profiles = watch.Profiles()
+```
+
+A profile may show what is in memory, so only the token that may do everything gets one: a token that may only read gets 403.
+An API without tokens gives them to all who can open its socket. The command line, `/debug/pprof/cmdline`, is not served.
+`watch.Help` names the switch, so give the line to a program that shows that help.
+
+`go tool pprof` sends no token, so fetch the profile first:
+
+```
+curl -H "Authorization: Bearer $TOKEN" "$API/debug/pprof/profile?seconds=30" -o cpu.pb.gz
+go tool pprof -http : cpu.pb.gz
+```
+
+The memory that is in use is at `/debug/pprof/heap`, and the stacks of all goroutines at `/debug/pprof/goroutine?debug=2`.
 
 ## The calls
 

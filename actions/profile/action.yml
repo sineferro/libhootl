@@ -1,0 +1,106 @@
+name: CPU profiles
+description: Writes where the CPU time of the tests and benchmarks of this run went, from their CPU profiles
+inputs:
+  tests:
+    description: The directory of the CPU profiles of the tests, one file PACKAGE.pb.gz for each package, with __ for each slash
+    default: local/profile/tests
+  benchmarks:
+    description: That of the profiles of benchmarks. It may be empty, or not there
+    default: local/profile/benchmarks
+  baseline:
+    description: The profile of tests to compare with. Without it that of the last run of this workflow for a push to main that passed, if any
+  name:
+    description: The artifact that the results are uploaded as
+    default: profile
+  token:
+    description: The token that reads the last run, which needs the permission actions read
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      continue-on-error: true
+      with:
+        go-version-file: ${{ github.action_path }}/../../go.mod
+        cache: false
+    # Nothing here fails the job: what cannot be had is told, and the rest is written.
+    - id: report
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TESTS: ${{ inputs.tests }}
+        BENCHMARKS: ${{ inputs.benchmarks }}
+        BASELINE: ${{ inputs.baseline }}
+        NAME: ${{ inputs.name }}
+      run: |
+        set +e
+        shopt -s nullglob
+        warn() { echo "::warning::profile: $1"; }
+        work=$(mktemp -d "$RUNNER_TEMP/profile.XXXXXX") || { warn 'no directory to work in'; exit 0; }
+        out=$work/out
+        mkdir "$out" || { warn 'no directory to work in'; exit 0; }
+        echo "out=$out" >> "$GITHUB_OUTPUT"
+        # What pprof says of binaries that it does not have is of no use, so its words are shown only where it fails.
+        pprof() { go tool pprof "$@" 2> "$work/log" || { cat "$work/log"; return 1; }; }
+        args=(profile "--out=$out" "--commit=$GITHUB_SHA")
+        for kind in tests benchmarks; do
+          dir=$TESTS
+          [[ $kind == tests ]] || dir=$BENCHMARKS
+          read=()
+          mkdir "$work/$kind"
+          for file in ${dir:+"$dir"/*.pb.gz}; do
+            package=${file##*/}
+            package=${package%.pb.gz}
+            # The command reads the files that end in .traces: one that pprof did not finish has not that name.
+            if pprof -traces -unit=ms "$file" > "$work/$kind/$package.part"; then
+              mv "$work/$kind/$package.part" "$work/$kind/$package.traces"
+              read+=("$file")
+            else
+              warn "cannot read ${file##*/}"
+            fi
+          done
+          if (( ${#read[@]} == 0 )); then
+            [[ $kind != tests ]] || warn "no profiles in $dir"
+            continue
+          fi
+          args+=("$kind=$work/$kind")
+          merged=$out/profile-$kind.pb.gz
+          if pprof -proto -output="$merged" "${read[@]}"; then
+            { echo "== $kind"; pprof -top -unit=ms "$merged"; } >> "$out/top.txt"
+          else
+            warn "cannot merge the profiles of $kind"
+          fi
+        done
+        # The baseline is one of tests. A run without one is no fault.
+        if [[ -e $out/profile-tests.pb.gz ]]; then
+          if [[ -z $BASELINE ]]; then
+            # The run of this workflow is named by its file: owner/name/.github/workflows/FILE@REF.
+            workflow=${GITHUB_WORKFLOW_REF%@*}
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "${workflow##*/}" --branch main --event push \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            if [[ -n $run ]] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$work/last"; then
+              BASELINE=$work/last/profile-tests.pb.gz
+            else
+              echo 'profile: no run of main has a profile to compare with'
+            fi
+          fi
+          if [[ -n $BASELINE ]]; then
+            if pprof -traces -unit=ms "$BASELINE" > "$work/baseline.traces"; then
+              args+=("--baseline=$work/baseline.traces")
+            else
+              warn 'cannot read the baseline'
+            fi
+          fi
+        fi
+        # The command is that of the action's own revision.
+        go -C "$GITHUB_ACTION_PATH/../.." build -o "$work/command" ./cmd/timings || { warn 'cannot build the command'; exit 0; }
+        "$work/command" "${args[@]}" || { warn 'the command failed'; exit 0; }
+        cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY" || warn 'cannot write the summary'
+        exit 0
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      continue-on-error: true
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ steps.report.outputs.out }}
+        # A run that is run again has the artifact already.
+        overwrite: true

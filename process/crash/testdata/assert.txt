@@ -1,0 +1,5 @@
+panic: interface conversion: interface {} is string, not int
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:46 +0x5f9

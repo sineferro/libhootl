@@ -41,7 +41,7 @@ A pull request is complete: it includes the tests for what it changes, and CI pa
 
 ```
 make check          # all that CI runs but make e2e: lint, other systems, tests, race
-make e2e            # against a real QEMU and ipmitool
+make e2e            # against a real QEMU, ipmitool and net-snmp
 ```
 
 `make check` runs every test again, and says at its end what CI runs besides. Its `make test-action` needs `node`, and does
@@ -58,11 +58,15 @@ the one that branch protection requires. The name of each other begins with its 
 - `functional / e2e, release (amd64)`: `make e2e test-action`, and the action itself
 - `functional / release (arm64)`: `make test-action`, and the action itself
 
+The jobs of `make test` and `make race` keep their events, and the job `ci` writes where their time went with
+[actions/timings](docs/guides/timings.md).
+
 `make fuzz` runs each fuzz target for a while. Run those whose code you changed.
 
 A test is beside the code it tests. Those in a folder `e2e` use what the packages export against programs that others wrote,
 and skip where there is none; under `make e2e`, as in CI, that is a failure. `LIBHOOTL_QEMU` names the directory of the
-`qemu-system-*` programs, and `LIBHOOTL_IPMITOOL` an `ipmitool` that is not in the `PATH`. Some of the devices are in no
+`qemu-system-*` programs, `LIBHOOTL_IPMITOOL` an `ipmitool` that is not in the `PATH`, and `LIBHOOTL_SNMP` that of the
+programs of net-snmp. Some of the devices are in no
 release of QEMU yet: [ci.yml](.github/workflows/ci.yml) has the build that CI uses. The tests need no firmware and no
 privileges.
 

@@ -58,6 +58,35 @@ answer is given to `New`.
 | Operations and fragments | 16 | `gqlguard.MaxDefinitions` |
 | The bytes of a name | 255 | `gqlguard.maxName` |
 
+## A program that has ended
+
+The texts of the message of `api/ended` are cut to these. `process/crash` reads the text of a crash.
+
+| What | At most | Constant |
+|---|---|---|
+| The bytes of a message's ID | 32 | `ended.MaxID` |
+| The bytes of the program, its version and the reason, each | 64 | `ended.MaxName` |
+| The error | 1 KiB | `ended.MaxError` |
+| The stack | 32 KiB | `ended.MaxStack` |
+| Frames of a stack | 64 | `crash.MaxFrames` |
+| Panics that a program caught and tells of in a run, one of each kind and function | 16 | `caught.maxTold` |
+
+`process/watch` reads what a program writes to its watcher. Lines past the first limit, and a line longer than the second, are
+taken for a crash text. What is longer than that limit is read and not kept.
+
+| What | At most | Constant |
+|---|---|---|
+| Lines that are taken as words of the program | 32 | `watch.maxWords` |
+| The bytes of a crash text that are kept, and of one line | 64 KiB | `watch.maxCrash` |
+| The bytes of a line that is written while the program runs. Its error is cut until it fits | 4000 | `watch.maxWord` |
+| The descriptors that the watcher looks at for those that the program was handed | 65536 | `watch.maxDescriptor` |
+| The file of certificates of `NAME_TELL_CA` | 32 KiB | `watch.maxCA` |
+| A file of the kernel about the program's cgroup | 64 KiB | `watch.maxProc` |
+| The time in which the program above is told, after the end. Process 1 of a container stays as long for the watcher | 5 s | `watch.patience` |
+
+`net/sentry` sends one request for an event, and `process/watch` sends it within the time above. Of the answer the library reads
+16 KiB.
+
 ## Files
 
 | What | At most | Constant | Past it |
@@ -86,6 +115,20 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | Objects and arrays within one another in a PATCH | 8 | `redfish.maxPatchDepth` | The body is refused |
 | Properties that a PATCH sets | 4096 | `redfish.maxProperties` | The body is refused |
 
+## A Redfish service
+
+`redfish/service` answers what is over a limit with a message of the Base registry.
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| The body of a request | 64 KiB | `service.MaxBody` | 413 `PayloadTooLarge` |
+| Sessions at a time | 32 | `service.MaxSessions` | 503 `SessionLimitExceeded` |
+| The time that a session lasts without being used | 30 min | `service.SessionTimeout` | It ends |
+| `$levels` of an `$expand` | 6 | `service.MaxExpandLevels` | 400 `QueryParameterOutOfRange` |
+| References that one `$expand` replaces | 1024 | `service.MaxExpandBodies` | 507 `InsufficientStorage` |
+| The bytes of the answer to an `$expand` | 4 MiB | `service.MaxExpandBytes` | 507 `InsufficientStorage` |
+| Resources that `$metadata` looks at for their types | 2048 | `service.maxWalk` | Further types are left out |
+
 ## Secrets in a text
 
 | What | At most | Constant | Past it |
@@ -111,6 +154,22 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | The bytes of a message over BT, without its length and number | 254 | `inband.maxBT` | An error |
 | The bytes of a message over SSIF, each way | 255 | `inband.maxSSIF` | An error |
 | The bytes of a message of a server to the program that is its controller | 300 | `extern.MaxMessage` | It gets no answer |
+
+## SNMP
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| A request | 8192 | `snmp.maxDatagram` | It gets no answer |
+| An answer, unless `Config.MaxAnswer` says otherwise | 1472 | `snmp.defaultMaxAnswer` | A bulk answer is cut; one without a binding, and any other, is `tooBig` |
+| The least that `Config.MaxAnswer` may be | 484 | `snmp.minAnswer` | `New` refuses it |
+| The most that `Config.MaxAnswer` may be | 65507 | `snmp.mostAnswer` | `New` refuses it |
+| The bytes of a text in a SET | 1024 | `snmp.maxSetText` | `wrongLength` |
+| The parts of an OID | 128 | `snmp.maxParts` | `ErrValue` from `ParseOID`, and a message with one gets no answer |
+| The bindings of a request | 128 | `snmp.maxBindings` | `tooBig` |
+| The bytes of a length, after the one that says how many | 4 | `snmp.maxLengthBytes` | The message is refused |
+| The bytes of the name of a user | 32 | `snmp.maxUserName` | `New` refuses it, and a message with one gets no answer |
+| The bytes of an engine ID | 32 | `snmp.maxEngineID` | `New` refuses it, and a message with one gets no answer |
+| The least bytes of a password | 8 | `snmp.minSecret` | `New` refuses it |
 
 ## InfiniBand's cable
 
@@ -185,3 +244,22 @@ What is over a limit is dropped or refused, and told to `Config.Log` once for ea
 | The time for a client to go when the program ends | 1 s | `vfiouser.leaveIn` | The connection ends |
 | A saved function | 256 MiB | `vfiouser.MaxState` | It is not saved, or not loaded |
 | Interrupts of a function | 2048 | `configspace.maxVectors` | `New` panics |
+
+## Test timings
+
+`timings report` ends with an error past the limits of all its input, and so does the reader of the jobs of a run. A line
+that is too long is left out and told. `timings draw` refuses a file past its limit. `timings record` shows what the tests
+hold back at once past the last limit.
+
+| What | At most | Constant |
+|---|---|---|
+| A line of `go test -json` | 1 MiB | `timings.maxLine` |
+| The input | 2048 MiB | `timings.maxBytes` |
+| Files of the input | 10000 | `timings.maxFiles` |
+| Runs of tests and packages | 1048576 | `timings.maxRuns` |
+| The name of a package, test, job or step, in bytes, past which it is cut | 1000 | `timings.maxName` |
+| The file of the jobs of a run | 16 MiB | `timings.maxJobs` |
+| Calls of one stack of a CPU profile, past which its outermost are left out | 512 | `timings.maxFrames` |
+| A file of timings or of a profile that is drawn | 256 MiB | `timings.maxFile` |
+| Output that is held of tests that have not ended | 16 MiB | `timings.maxHeld` |
+| Failed tests that are told to a Sentry one by one, before one event says how many more | 20 | `timings.MaxTold` |

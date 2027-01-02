@@ -1,0 +1,5 @@
+panic: assignment to entry in nil map
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:35 +0x5a5
