@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/clock/clocktest"
 	"github.com/sineferro/libhootl/files/bounded"
 	"github.com/sineferro/libhootl/testing/isolate"
@@ -301,6 +302,11 @@ func TestLimits(t *testing.T) {
 		{"one of the call", func(ctx context.Context, c *Client) error {
 			return c.Do(ctx, Call{Method: "POST", Path: "/", Limit: 5 * time.Minute}, nil)
 		}, 5 * time.Minute},
+		{"beside a context that tells no deadline", func(ctx context.Context, c *Client) error {
+			ctx, cancel := clock.WithTimeout(ctx, nil, time.Hour)
+			defer cancel()
+			return c.Do(ctx, Call{Method: "GET", Path: "/"}, nil)
+		}, 10 * time.Second},
 		{"beyond a wait", func(ctx context.Context, c *Client) error {
 			_, err := Changes[lamp](ctx, c, "/", 0, time.Minute)
 			return err

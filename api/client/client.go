@@ -125,7 +125,8 @@ type Call struct {
 	Query        url.Values
 	Body         any // is sent as JSON, nil for none
 	// Limit is the most time that the call may take, 0 for 10 seconds. It counts only if the context has no deadline. A context
-	// of clock.WithTimeout tells none, so there the shorter of the two limits counts.
+	// of clock.WithTimeout tells none, so there the limit is on top of the caller's and the shorter of the two counts: a call
+	// that may take longer than 10 seconds has to set Limit.
 	Limit time.Duration
 	// Token is sent in place of that of the Config, for a call that is made for somebody who may do less.
 	Token string
