@@ -47,10 +47,10 @@ func (a *API) Handler(t Tokens) http.Handler {
 	if t.Admin == nil {
 		panic("operator: there is no token that may do everything")
 	}
+	if a.config.ReadOnly == "" {
+		t.Readers = nil
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if a.config.ReadOnly == "" {
-			t.Readers = nil
-		}
 		ctx := r.Context()
 		switch t.of(r) {
 		case nobody:
