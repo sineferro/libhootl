@@ -109,6 +109,12 @@ For the network of a QEMU, `net/tap` takes a tap of this computer, or says wheth
 `Killed` needs nothing, and ends the program itself, on Linux only. `Reaped` ends all that it started, on every system, and your
 program calls `group.Reaper` first in its `main`. `Left` is for a program that notices by itself.
 
+### To learn how your program ended
+
+`process/watch` is the other way round from `process/group`: it is not about what your program starts, but about your program
+itself. A second process of the same binary learns how it ended and tells a URL, as [the guide](guides/watching.md) has it.
+`process/crash` reads the text of a Go crash, and `api/ended` is the message, for who takes it.
+
 ### To hide a secret
 
 `redact/credential` has `Scrub` for a secret that is long enough to be found anywhere, and `Common` for one such as `admin`, which

@@ -142,8 +142,15 @@ func Main(root *cobra.Command, stamp string) int {
 	defer stop()
 	// Without this, a clean-up that hangs could not be stopped by a second signal.
 	context.AfterFunc(ctx, func() { time.AfterFunc(patience, stop) }) //nolint:forbidigo // no logic waits for it
-	return int(Run(ctx, root, os.Args[1:], os.Stdout, os.Stderr))
+	code, err := run(ctx, root, os.Args[1:], os.Stdout, os.Stderr)
+	failure = err
+	return int(code)
 }
+
+var failure error // what Main printed last
+
+// Failure returns the error that Main printed, nil if it printed none.
+func Failure() error { return failure }
 
 // OutliveReaders keeps the process alive when the reader of its stdout or stderr is gone. A write there then returns an error
 // instead of killing the process. Call it in a command that serves. It does not change the programs that this process starts.
@@ -152,6 +159,12 @@ func OutliveReaders() { signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE) 
 // Run runs the command line args, prints an error to stderr, and returns the exit code. Tests call it in place of Main. A command
 // that returns the error of its context once ctx has ended was interrupted. It is no internal error.
 func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr io.Writer) exitcode.Code {
+	code, _ := run(ctx, root, args, stdout, stderr)
+	return code
+}
+
+// run is Run, and also returns the error as it printed it.
+func run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr io.Writer) (exitcode.Code, error) {
 	began := false
 	for _, c := range All(root) {
 		does := c.RunE
@@ -166,7 +179,7 @@ func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr
 	c, err := root.ExecuteContextC(ctx)
 	switch {
 	case err == nil:
-		return exitcode.Done
+		return exitcode.Done, nil
 	case !began: // Cobra refused the command line
 		err = exitcode.Usage.Of(fmt.Errorf("%w\nsee %s --help", err, c.CommandPath()))
 	case exitcode.Of(err) == exitcode.Internal && ctx.Err() != nil &&
@@ -176,7 +189,7 @@ func Run(ctx context.Context, root *cobra.Command, args []string, stdout, stderr
 		err = fmt.Errorf("internal error: %w", err)
 	}
 	fmt.Fprintf(stderr, "%s: %v\n", c.CommandPath(), err)
-	return exitcode.Of(err)
+	return exitcode.Of(err), err
 }
 
 // helpCommand replaces Cobra's help command, which exits with 0 for a command that does not exist.

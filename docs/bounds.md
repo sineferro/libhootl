@@ -70,6 +70,18 @@ The texts of the message of `api/ended` are cut to these. `process/crash` reads 
 | The stack | 32 KiB | `ended.MaxStack` |
 | Frames of a stack | 64 | `crash.MaxFrames` |
 
+`process/watch` reads what a program writes to its watcher. Lines past the first limit, and a line longer than the second, are
+taken for a crash text. What is longer than that limit is read and not kept.
+
+| What | At most | Constant |
+|---|---|---|
+| Lines that are taken as words of the program | 32 | `watch.maxWords` |
+| The bytes of a crash text that are kept, and of one line | 64 KiB | `watch.maxCrash` |
+| The bytes of a line that is written while the program runs. Its error is cut until it fits | 4000 | `watch.maxWord` |
+| The file of certificates of `NAME_TELL_CA` | 32 KiB | `watch.maxCA` |
+| A file of the kernel about the program's cgroup | 64 KiB | `watch.maxProc` |
+| The time in which the program above is told, after the end | 5 s | `watch.patience` |
+
 ## Files
 
 | What | At most | Constant | Past it |

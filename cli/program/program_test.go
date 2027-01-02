@@ -323,3 +323,23 @@ func TestSecondSignal(t *testing.T) {
 		})
 	}
 }
+
+func TestFailure(t *testing.T) {
+	args, out := os.Args, os.Stderr
+	defer func() { os.Args, os.Stderr = args, out }()
+	os.Stderr = nil
+	for _, c := range []struct {
+		err  error
+		want string // "" for no error
+	}{{errors.New("torn"), "internal error: torn"}, {nil, ""}} {
+		os.Args = []string{"house", "paint", "wall", "--colour", "red"}
+		code := Main(testProgram(c.err), "")
+		got := ""
+		if err := Failure(); err != nil {
+			got = err.Error()
+		}
+		if got != c.want || (code == 0) != (c.want == "") {
+			t.Errorf("after %d the failure is %q, want %q", code, got, c.want)
+		}
+	}
+}

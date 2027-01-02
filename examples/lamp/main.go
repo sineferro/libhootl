@@ -24,14 +24,19 @@ import (
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/clock/duration"
 	"github.com/sineferro/libhootl/files/yamlfile"
+	"github.com/sineferro/libhootl/process/watch"
 )
 
 var stamped string // set by: go build -ldflags "-X main.stamped=v1.2.3"
 
-func main() { os.Exit(program.Main(root(), stamped)) }
+// With LAMP_TELL set, a second process tells that URL how this one ended.
+func main() {
+	os.Exit(watch.Run("lamp", stamped, func() (int, error) { return program.Main(root(), stamped), program.Failure() }))
+}
 
 func root() *cobra.Command {
-	c := program.New("lamp", "Simulate the lamps of a house", "Lamp simulates the lamps of a house.", serve())
+	c := program.New("lamp", "Simulate the lamps of a house",
+		"Lamp simulates the lamps of a house.\n\n"+watch.Help("lamp"), serve())
 	c.PersistentPreRunE = program.NoneEmpty // so that --state "$STATE" is refused if STATE is not set
 	return c
 }

@@ -27,6 +27,9 @@ ends the context of a command at a signal, and gives each error an exit code. An
 command says which errors are the user's: `exitcode.Usage.Of(err)` makes one a 2. A command that returns `ctx.Err()`
 after a signal ends with "interrupted" and 130.
 
+Its `main` ends with `watch.Run` around `program.Main`, so that [a URL can learn how it ended](watching.md), if `LAMP_TELL` asks
+for that.
+
 `program.NoneEmpty` refuses an option that is given but empty. A script that writes `--state "$STATE"` and has not set the
 variable would otherwise lose its state without a word.
 
