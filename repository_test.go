@@ -28,7 +28,7 @@ var layers = repocheck.Layers{
 		"clock/clocktest":   {"clock", "testing"},
 		"clock/duration":    {},
 		"cmd/release":       {"cli/exitcode", "cli/program", "github.com/spf13/cobra", "internal/release"},
-		"cmd/timings":       {"cli/exitcode", "cli/program", "github.com/spf13/cobra", "internal/timings"},
+		"cmd/timings":       {"cli/exitcode", "cli/program", "clock", "github.com/spf13/cobra", "internal/timings", "net/sentry"},
 		"encoding/cpio":     {},
 		"encoding/jsondoc":  {"files/bounded"},
 		"encoding/jsonwalk": {"files/bounded"},

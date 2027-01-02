@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/sineferro/libhootl/net/sentry/sentrytest"
 )
 
 // gh answers as the gh of GitHub does for the calls that the action makes. FAIL names one that fails.
@@ -62,6 +64,38 @@ func TestTheAction(t *testing.T) {
 	if out, err := exec.Command("go", "build", "-o", player, "../../internal/playaction").CombinedOutput(); err != nil {
 		t.Fatalf("%v:\n%s", err, out)
 	}
+	// The DSN is the input alone: what the job has for itself is not it.
+	sentry := sentrytest.Serve(t, "")
+	write("failing/test.json", failing(1), 0o600)
+	for _, c := range []struct {
+		inputs []string
+		events int
+		says   string
+	}{
+		{nil, 0, ""},
+		{[]string{"sentry-dsn=" + sentry.DSN("7")}, 1, ""},
+		{[]string{"sentry-dsn=wrong"}, 0, "::warning::timings: the command failed"},
+	} {
+		run := t.TempDir()
+		summary := filepath.Join(run, "summary")
+		cmd := exec.Command(player, append(append(append([]string{"start"}, use...),
+			filepath.Join(run, "record"), "../../actions/timings"), c.inputs...)...)
+		cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "SENTRY_DSN="+sentry.DSN("8"),
+			"TIMINGS_SENTRY_DSN="+sentry.DSN("9"), "EVENTS="+filepath.Join(dir, "failing", "test.json"), "UPLOADED="+run,
+			"RUNNER_TEMP="+run, "GITHUB_WORKSPACE="+run, "GITHUB_STEP_SUMMARY="+summary, "GITHUB_REPOSITORY=o/lamp",
+			"GITHUB_SHA=0a1b2c3", "GITHUB_RUN_ID=7")
+		out, err := cmd.CombinedOutput()
+		got := requests(sentry)
+		if err != nil || len(got) != c.events || !strings.Contains(string(out), c.says) {
+			t.Errorf("%q: %v, %d events, want %d:\n%s", c.inputs, err, len(got), c.events, out)
+		}
+		if len(got) == 1 && (!strings.Contains(got[0], `"release":"lamp@0a1b2c3"`) || !strings.Contains(got[0], "POST /api/7/")) {
+			t.Errorf("%q: the request is\n%s", c.inputs, got[0])
+		}
+		if text, err := os.ReadFile(summary); err != nil || !strings.Contains(string(text), "# Test timings") {
+			t.Errorf("%q: the summary is %q %v", c.inputs, text, err)
+		}
+	}
 	for _, c := range []struct {
 		fail, says, stacks string
 	}{
@@ -76,7 +110,7 @@ func TestTheAction(t *testing.T) {
 			filepath.Join(run, "record"), "../../actions/timings")...)
 		cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "FAIL="+c.fail,
 			"EVENTS="+events, "UPLOADED="+run, "RUNNER_TEMP="+run, "GITHUB_WORKSPACE="+run, "GITHUB_STEP_SUMMARY="+summary,
-			"GITHUB_REPOSITORY=o/r", "GITHUB_RUN_ID=7")
+			"GITHUB_REPOSITORY=o/r", "GITHUB_SHA=0a1b2c3", "GITHUB_RUN_ID=7")
 		out, err := cmd.CombinedOutput()
 		if err != nil || !strings.Contains(string(out), c.says) || c.says == "" && strings.Contains(string(out), "::warning::") {
 			t.Errorf("%q failing: %v, want %q:\n%s", c.fail, err, c.says, out)

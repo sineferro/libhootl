@@ -48,6 +48,30 @@ as a warning, and draws the rest.
 | `pattern` | Which artifacts have the test output. What stands before the first `*` is not part of the job's name | `timings-*` |
 | `name` | The artifact of the results | `timings` |
 | `token` | The token that reads the run | That of the job |
+| `sentry-dsn` | The DSN of a Sentry, which is told of each failed test | Nothing is sent to anybody |
+
+## Failed tests in a Sentry
+
+A Sentry can collect the tests that fail on `main`, with one issue for each test of a package. Set a variable `SENTRY_DSN` of
+the repository to the DSN of your project there (a DSN is a setting and no secret), and give it to the action of the last job:
+
+```yaml
+      - uses: sineferro/libhootl/actions/timings@COMMIT # vX.Y.Z
+        if: ${{ !cancelled() }}
+        with:
+          sentry-dsn: ${{ github.ref == 'refs/heads/main' && vars.SENTRY_DSN || '' }}
+```
+
+So a pull request, whose red tests are work in hand, sends nothing. Give the DSN to this step alone, not to the jobs that
+run tests.
+
+An event has the name of the test, its package, the commit and the name of the repository, and nothing that the test
+printed. It is told for a test that failed, or did not end in a package that failed, and none of whose subtests did. A
+package that does not build, or fails with no test of it, counts as one. After 20 tests one more event says how many more
+there were. All events together have 30 s, and no answer of the Sentry fails anything.
+
+The command does the same by itself if `TIMINGS_SENTRY_DSN` is set, with `--program` and `--commit` for what it says of the
+run. It never reads a plain `SENTRY_DSN`.
 
 ## What comes out
 

@@ -61,6 +61,7 @@ type pkgRun struct {
 	elapsed       time.Duration
 	ended, cached bool
 	noBuild       bool
+	failed        bool
 	tests         map[string]*test
 	running       []span
 	started       int // runs of tests
@@ -164,6 +165,7 @@ func (b *builder) take(open map[string]*pkgRun, job string, e event) error {
 			p.cached = p.cached || strings.HasPrefix(e.Output, "ok ") && strings.Contains(e.Output, "\t(cached)")
 		case "pass", "fail", "skip":
 			p.ended, p.elapsed, p.noBuild = true, seconds(e.Elapsed), e.FailedBuild != ""
+			p.failed = e.Action == "fail"
 		}
 		return nil
 	}

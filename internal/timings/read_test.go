@@ -338,3 +338,30 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+// A test is told as failed once, whatever ran it, and only where nothing below it failed.
+func TestTheFailed(t *testing.T) {
+	first := stream("0 start p", "0 run p TestA", "0 run p TestA/x", "1 fail p TestA/x 1", "1 fail p TestA 1",
+		"1 run p TestB", "1 run p TestB/x", "1 pass p TestB/x 0", "2 fail p TestB 1", "2 run p TestC", "3 pass p TestC 1",
+		"3 fail p - 3",
+		// A package that panicked or ran out of time has a test without an end.
+		"0 start q", "0 run q TestH", "0 run q TestH/x", "5 fail q - 5",
+		// A package that was cut off may have passed.
+		"0 start r", "0 run r TestI",
+		// A package fails with no test of it, as for TestMain.
+		"0 start s", "0 run s TestOK", "1 pass s TestOK 1", "2 fail s - 2")
+	// As go test says it of a package that does not build.
+	failedBuild := `{"Time":"2026-05-01T10:00:09Z","Action":"start","Package":"b"}
+{"Time":"2026-05-01T10:00:09Z","Action":"fail","Package":"b","Elapsed":0,"FailedBuild":"b [b.test]"}
+`
+	r := build(t, "", [2]string{"tests", first + failedBuild}, [2]string{"race", stream("10 start p", "10 run p TestA",
+		"10 run p TestA/x", "11 fail p TestA/x 1", "11 fail p TestA 1", "11 fail p - 1")})
+	var got []string
+	for _, f := range r.Failed() {
+		got = append(got, fmt.Sprintf("%s %s %s", f.Package, f.Test, f.At.Format("04:05")))
+	}
+	want := []string{"b  00:09", "p TestA/x 00:03", "p TestB 00:03", "q TestH/x 00:05", "s  00:02"}
+	if !slices.Equal(got, want) {
+		t.Errorf("failed %q, want %q", got, want)
+	}
+}

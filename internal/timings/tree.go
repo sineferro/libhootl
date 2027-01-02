@@ -76,6 +76,26 @@ type measured struct {
 	leaf, failed, unfinished bool
 }
 
+// MaxTold is how many failed tests are told to a Sentry one by one.
+const MaxTold = 20
+
+// Failure is a test that failed or did not end, and none of whose subtests did, or a package that failed without such a test.
+type Failure struct {
+	Package string
+	Test    string    // "" for the package
+	At      time.Time // the end of the package
+}
+
+// Failed returns what failed, each once, in the order of their names.
+func (r *Report) Failed() []Failure {
+	all := make([]Failure, 0, len(r.failed))
+	for _, f := range r.failed {
+		all = append(all, f)
+	}
+	slices.SortFunc(all, func(a, b Failure) int { return cmp.Or(cmp.Compare(a.Package, b.Package), cmp.Compare(a.Test, b.Test)) })
+	return all
+}
+
 // Report is where the time went.
 type Report struct {
 	// Notes are what of the input was left out or is not whole.
@@ -86,6 +106,7 @@ type Report struct {
 	jobs     []times
 	tests    []measured
 	packages map[string]*Package
+	failed   map[[2]string]Failure
 }
 
 // Build reads the inputs, and the file of the jobs of the run if jobs is not empty. The file holds one or more answers of
@@ -121,7 +142,7 @@ func buildWithin(most limits, inputs []Input, jobsFile string) (*Report, error) 
 			}
 		}
 	}
-	r := &Report{root: &node{}, withJobs: jobsFile != "", packages: map[string]*Package{}}
+	r := &Report{root: &node{}, withJobs: jobsFile != "", packages: map[string]*Package{}, failed: map[[2]string]Failure{}}
 	r.place(b, jobs)
 	r.Notes = b.notes
 	return r, nil
@@ -311,6 +332,7 @@ func (r *Report) addPackage(parent *node, p *pkgRun, jobName string) {
 		}
 	}
 	at := map[string]*node{}
+	told := false
 	for _, name := range names {
 		t, up := p.tests[name], above[name]
 		parentNode, short := n, name
@@ -323,11 +345,29 @@ func (r *Report) addPackage(parent *node, p *pkgRun, jobName string) {
 		r.tests = append(r.tests, measured{job: jobName, pkg: p.name, name: name, own: own, total: t.work,
 			leaf: !subtests[name], failed: t.failed && !failedBelow[name], unfinished: t.unfinished})
 		total.Tests++
+		// A test without an end has failed only if its package did: else the run was cut off.
+		if p.failed && (t.failed || t.unfinished) {
+			told = true
+			if !failedBelow[name] {
+				r.fail(p, name)
+			}
+		}
+	}
+	if p.failed && !told {
+		r.fail(p, "")
 	}
 	if rest := p.elapsed - union(p.running); rest > 0 {
 		n.child(outsideTests).own += rest
 	}
 	total.WorkSeconds += float64(n.width()-before) / 1000
+}
+
+// fail keeps the first run of a test that failed.
+func (r *Report) fail(p *pkgRun, test string) {
+	key := [2]string{p.name, test}
+	if _, known := r.failed[key]; !known {
+		r.failed[key] = Failure{p.name, test, p.last}
+	}
 }
 
 // slowest sorts tests by their own time, the longest first.

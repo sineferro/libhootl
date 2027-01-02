@@ -11,12 +11,16 @@ import (
 	"path"
 	"runtime"
 	"slices"
+	"strconv"
 	"time"
 
 	library "github.com/getsentry/sentry-go"
 
 	"github.com/sineferro/libhootl/process/crash"
 )
+
+// TestFailed is the kind of a test that failed, which is told by its names in place of a stack.
+const TestFailed crash.Kind = "test failed"
 
 // Event is all that is told of an error.
 type Event struct {
@@ -26,6 +30,10 @@ type Event struct {
 	Kind             crash.Kind
 	Frames           []crash.Frame // of the error, the innermost first, none if there is no stack
 	Recovered        bool          // the program lives on
+
+	// Of the kind TestFailed:
+	Package, Test string // Test is "" for a package that failed without a test of it
+	More          int    // in place of both: how many tests failed beside those that are told
 }
 
 // Send tells the Sentry of dsn of e, and does nothing for an empty dsn. It asks once, follows no redirect, and gives up when
@@ -81,11 +89,19 @@ func anew(from *library.Event, hint *library.EventHint) *library.Event {
 	if e.Recovered {
 		level = library.LevelError
 	}
-	exception := library.Exception{Type: string(e.Kind), Mechanism: &library.Mechanism{Type: "generic", Handled: &e.Recovered}}
+	handled := e.Recovered
+	exception := library.Exception{Type: string(e.Kind), Mechanism: &library.Mechanism{Type: "generic", Handled: &handled}}
 	// The fingerprint has no program, so that a crash in a package that programs share is one issue.
-	apart := e.Program
-	if at, is := crash.Culprit(e.Frames); is {
-		apart = name(at.Package, at.Function)
+	fingerprint := []string{string(e.Kind), e.Program}
+	if e.Kind == TestFailed {
+		level, handled = library.LevelError, true
+		exception.Module, exception.Value = e.Package, cmp.Or(e.Test, "(the package)")
+		fingerprint = []string{string(e.Kind), e.Package, e.Test}
+		if e.More > 0 {
+			exception.Value, fingerprint = strconv.Itoa(e.More)+" more", []string{string(e.Kind), "more"}
+		}
+	} else if at, is := crash.Culprit(e.Frames); is {
+		fingerprint[1] = name(at.Package, at.Function)
 		exception.Value = at.Function
 		if at.Package != "" {
 			exception.Value = path.Base(at.Package) + "." + at.Function
@@ -111,7 +127,7 @@ func anew(from *library.Event, hint *library.EventHint) *library.Event {
 		Tags: map[string]string{"program": e.Program, "goos": runtime.GOOS, "goarch": runtime.GOARCH,
 			"go": runtime.Version()},
 		Exception:   []library.Exception{exception},
-		Fingerprint: []string{string(e.Kind), apart},
+		Fingerprint: fingerprint,
 	}
 }
 

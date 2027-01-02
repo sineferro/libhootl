@@ -43,6 +43,12 @@ func frames() []crash.Frame {
 const tags = `"tags":{"go":"GO","goarch":"GOARCH","goos":"GOOS","program":"lamp"}`
 
 func TestSend(t *testing.T) {
+	const handled = `"mechanism":{"type":"generic","handled":true,"exception_id":0}`
+	failed := func(fingerprint string) string {
+		return `{"environment":"test","event_id":"ID","fingerprint":["test failed",` + fingerprint + `],"level":"error",` +
+			`"platform":"go","release":"lamp@v1","sdk":{"name":"sentry.go","version":"SDK"},` + tags + `,` +
+			`"timestamp":"2030-01-02T01:04:05Z","user":{},"exception":[{"type":"test failed",`
+	}
 	for name, c := range map[string]struct {
 		event sentry.Event
 		want  string
@@ -66,6 +72,21 @@ func TestSend(t *testing.T) {
 				`"platform":"go","release":"lamp@v1","sdk":{"name":"sentry.go","version":"SDK"},` + tags + `,` +
 				`"timestamp":"2030-01-02T01:04:05Z","user":{},"exception":[{"type":"internal error",` +
 				`"mechanism":{"type":"generic","handled":true,"exception_id":0}}]}`,
+		},
+		// A failed test is told by its package and name, and its issue is its own.
+		"test": {
+			sentry.Event{Environment: "test", Kind: sentry.TestFailed, Package: "github.com/a/b/machine", Test: "TestPost/empty"},
+			failed(`"github.com/a/b/machine","TestPost/empty"`) + `"value":"TestPost/empty","module":"github.com/a/b/machine",` +
+				handled + `}]}`,
+		},
+		"package": {
+			sentry.Event{Environment: "test", Kind: sentry.TestFailed, Package: "github.com/a/b/machine"},
+			failed(`"github.com/a/b/machine",""`) + `"value":"(the package)",` +
+				`"module":"github.com/a/b/machine",` + handled + `}]}`,
+		},
+		"more": {
+			sentry.Event{Environment: "test", Kind: sentry.TestFailed, More: 5},
+			failed(`"more"`) + `"value":"5 more",` + handled + `}]}`,
 		},
 	} {
 		s := sentrytest.Serve(t, "")

@@ -52,6 +52,7 @@ action of a project, such as tyto's, is a composite one with it as a step, and n
 
 `actions/timings` is a composite action: it fetches the jobs and test output of the run and has `cmd/timings`, of its own
 revision, draw them. What reads and draws is `internal/timings`, which only the command needs.
+The command also tells a Sentry of the tests that failed, by `net/sentry`, if one is given.
 
 The table in [repository_test.go](../repository_test.go) has every import of this module, and of the large outside modules, that
 is allowed. A package without an entry fails the test, and so does an entry that nothing needs.

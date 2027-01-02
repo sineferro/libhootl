@@ -10,6 +10,8 @@ inputs:
   token:
     description: The token that reads the jobs and artifacts of the run, which needs the permission actions read
     default: ${{ github.token }}
+  sentry-dsn:
+    description: The DSN of a Sentry that is told of each failed test, by its name and package. Without it nothing is sent
 runs:
   using: composite
   steps:
@@ -24,13 +26,15 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         PATTERN: ${{ inputs.pattern }}
+        # Always set, so that one of the job is not taken for the input.
+        TIMINGS_SENTRY_DSN: ${{ inputs.sentry-dsn }}
       run: |
         set +e
         warn() { echo "::warning::timings: $1"; }
         work=$(mktemp -d "$RUNNER_TEMP/timings.XXXXXX") || { warn 'no directory to work in'; exit 0; }
         echo "out=$work/out" >> "$GITHUB_OUTPUT"
         run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-        args=(report "--out=$work/out")
+        args=(report "--out=$work/out" "--program=${GITHUB_REPOSITORY##*/}" "--commit=$GITHUB_SHA")
         if gh api --paginate "$run/jobs?per_page=100" > "$work/jobs"; then
           args+=("--jobs=$work/jobs")
         else
@@ -48,7 +52,7 @@ runs:
         done <<< "$names"
         # The command is that of the action's own revision.
         go -C "$GITHUB_ACTION_PATH/../.." build -o "$work/command" ./cmd/timings || { warn 'cannot build the command'; exit 0; }
-        "$work/command" "${args[@]}" || { warn 'the command failed'; exit 0; }
+        "$work/command" "${args[@]}" || warn 'the command failed'
         cat "$work/out/summary.md" >> "$GITHUB_STEP_SUMMARY" || warn 'cannot write the summary'
         exit 0
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

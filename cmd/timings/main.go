@@ -28,6 +28,7 @@ func root() *cobra.Command {
 
 func report() *cobra.Command {
 	var out, jobs string
+	var run testRun
 	c := &cobra.Command{
 		Use:   "report [JOB=]PATH...",
 		Short: "Write a flame graph, totals and a summary of test runs",
@@ -36,8 +37,11 @@ func report() *cobra.Command {
 
 With --jobs, the tree begins at the workflow, its jobs and their steps. The file holds what GitHub's REST API answers for
 the jobs of a run. JOB says which of them wrote a PATH: its name, or that in small letters with a hyphen between the
-words. Without JOB= it is the last part of PATH.`,
-		RunE: func(_ *cobra.Command, args []string) error {
+words. Without JOB= it is the last part of PATH.
+
+If TIMINGS_SENTRY_DSN is set, that Sentry is told of each test that failed and has no failed subtest, by its name and
+package and nothing that it printed, 20 of them at most. Without it nothing is sent to anybody.`,
+		RunE: func(c *cobra.Command, args []string) error {
 			inputs := make([]timings.Input, len(args))
 			for i, arg := range args {
 				job, path, named := strings.Cut(arg, "=")
@@ -50,11 +54,16 @@ words. Without JOB= it is the last part of PATH.`,
 			if err != nil {
 				return exitcode.Usage.Of(err)
 			}
-			return r.Write(out)
+			if err := r.Write(out); err != nil {
+				return err
+			}
+			return tell(c.Context(), r.Failed(), run)
 		},
 	}
 	c.Flags().StringVar(&out, "out", "", "the directory to write into")
 	c.Flags().StringVar(&jobs, "jobs", "", "the file of the jobs of the run")
+	c.Flags().StringVar(&run.program, "program", "tests", "the program that the failed tests are of, for Sentry")
+	c.Flags().StringVar(&run.commit, "commit", "unknown", "the commit that they ran on, for Sentry")
 	if err := c.MarkFlagRequired("out"); err != nil {
 		panic(err)
 	}

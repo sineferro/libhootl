@@ -204,3 +204,6 @@ jobs:
         run: make verdict
       - uses: ./actions/timings
         if: ${{ !cancelled() }}
+        with:
+          # Failed tests of main go to the Sentry of the repository's variable, if it has one.
+          sentry-dsn: ${{ github.ref == 'refs/heads/main' && vars.SENTRY_DSN || '' }}
