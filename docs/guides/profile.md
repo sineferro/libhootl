@@ -1,7 +1,8 @@
 # Where the CPU time of tests goes
 
 The action `actions/profile` draws a flame graph of the CPU profiles of the tests and benchmarks of a run, lists the
-functions that take most, and says which grew since the last release. It measures and judges nothing: no number fails a job.
+functions that take most, and says which grew since the last run on `main`. It measures and judges
+nothing: no number fails a job.
 
 ## What a project adds
 
@@ -19,6 +20,7 @@ functions that take most, and says which grew since the last release. It measure
      workflow_dispatch:
    permissions:
      contents: read
+     actions: read
    jobs:
      profile:
        runs-on: ubuntu-26.04
@@ -35,24 +37,6 @@ functions that take most, and says which grew since the last release. It measure
            if: ${{ !cancelled() }}
    ```
 
-3. For later runs to have something to compare with, the release workflow attaches the profile of the tagged commit to the
-   draft of the release. The job needs `contents: write` and `actions: read`, and the step comes after the one that makes the
-   draft:
-
-   ```yaml
-   - env:
-       GH_TOKEN: ${{ github.token }}
-       TAG: ${{ github.ref_name }}
-     run: |
-       run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow profile.yml --commit "$GITHUB_SHA" --status success \
-         --json databaseId --jq '.[0].databaseId') || run=
-       if [[ -n $run ]] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n profile -D profile; then
-         gh release upload "$TAG" -R "$GITHUB_REPOSITORY" profile/profile-*.pb.gz || echo '::warning::the profile is not attached'
-       else
-         echo '::warning::there is no CPU profile of this commit to attach'
-       fi
-   ```
-
 Put a release and its commit in the place of `COMMIT # vX.Y.Z`. The action needs a runner with Linux, and there `bash` and
 `gh`. It sets up Go itself, and never fails the job: what it cannot have, it tells as a warning, and draws the rest.
 
@@ -60,9 +44,9 @@ Put a release and its commit in the place of `COMMIT # vX.Y.Z`. The action needs
 |---|---|---|
 | `tests` | The directory of the profiles of the tests | `local/profile/tests` |
 | `benchmarks` | That of the benchmarks, which may be empty or not there | `local/profile/benchmarks` |
-| `baseline` | A profile of tests to compare with | `profile-tests.pb.gz` of the latest release, if it has one |
+| `baseline` | A profile of tests to compare with | That of the last run of this workflow on `main` that passed, if any |
 | `name` | The artifact of the results | `profile` |
-| `token` | The token that reads the release | That of the job |
+| `token` | The token that reads that run | That of the job |
 
 ## What comes out
 

@@ -60,11 +60,11 @@ func TestTheProfileAction(t *testing.T) {
 	before := write("before", cpuProfile(map[string]uint64{"p.read": 10, "p.get": 30}), 0o600)
 	const grew = "## Grew most in tests since the baseline"
 	for name, c := range map[string]struct {
-		tests, benchmarks, baseline, release string
-		warns                                string
-		stacks                               []string
-		summary                              []string
-		files                                []string
+		tests, benchmarks, baseline, last string
+		warns                             string
+		stacks                            []string
+		summary                           []string
+		files                             []string
 	}{
 		"two packages": {tests: "two", benchmarks: "gone",
 			stacks:  []string{"tests;net/wire;main.main;p.read 30", "tests;redfish;main.main;p.get 10"},
@@ -75,9 +75,9 @@ func TestTheProfileAction(t *testing.T) {
 				"tests;redfish;main.main;p.get 10"},
 			summary: []string{"## benchmarks", grew, "| 50.0 | 75.0% | 25.0% | `p.read` |"},
 			files:   []string{"profile-benchmarks.pb.gz", "profile-tests.pb.gz"}},
-		"the baseline of the latest release": {tests: "two", release: before, summary: []string{grew}},
-		"no samples":                         {tests: "none", release: before, summary: []string{"No samples."}},
-		"no profiles": {tests: "gone", release: before, warns: "::warning::profile: no profiles in",
+		"the baseline of the last run of main": {tests: "two", last: before, summary: []string{grew}},
+		"no samples":                           {tests: "none", last: before, summary: []string{"No samples."}},
+		"no profiles": {tests: "gone", last: before, warns: "::warning::profile: no profiles in",
 			summary: []string{"# CPU profile"}},
 		"a broken profile": {tests: "broken", warns: "::warning::profile: cannot read a.pb.gz",
 			stacks: []string{"tests;b;main.main;p.get 10"}, files: []string{"profile-tests.pb.gz"}},
@@ -93,7 +93,8 @@ func TestTheProfileAction(t *testing.T) {
 		}
 		cmd := exec.Command(player, append(append(append([]string{"start"}, use...),
 			filepath.Join(run, "record"), "../../actions/profile"), inputs...)...)
-		cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "RELEASE="+c.release,
+		cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"), "BEFORE="+c.last,
+			"GITHUB_WORKFLOW_REF=o/r/.github/workflows/profile.yml@refs/heads/main",
 			"UPLOADED="+run, "RUNNER_TEMP="+run, "GITHUB_WORKSPACE="+run, "GITHUB_STEP_SUMMARY="+summary, "GITHUB_REPOSITORY=o/r")
 		out, err := cmd.CombinedOutput()
 		warned := strings.Contains(string(out), "::warning::")

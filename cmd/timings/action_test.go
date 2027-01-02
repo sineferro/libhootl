@@ -22,14 +22,15 @@ case "$*" in
 	echo '"completed_at":"2026-05-01T10:00:02Z","steps":[]}]}' ;;
 */artifacts*) [[ ${FAIL:-} != artifacts ]] || exit 1
 	printf '%s\n' timings-unit-tests coverage 'timings-no job' ;;
+'run download 41 -R o/r -n profile '*) while [[ $1 != -D ]]; do shift; done
+	mkdir -p "$2"
+	cp "$BEFORE" "$2/profile-tests.pb.gz" ;;
 'run download '*) [[ ${FAIL:-} != download ]] || exit 1
 	while [[ $1 != -n ]]; do shift; done
 	mkdir -p "$4"
 	[[ $2 != timings-unit-tests ]] || cp "$EVENTS" "$4/test.json" ;;
-'release download '*) [[ -n ${RELEASE:-} ]] || exit 1
-	while [[ $1 != -D ]]; do shift; done
-	mkdir -p "$2"
-	cp "$RELEASE" "$2/profile-tests.pb.gz" ;;
+'run list -R o/r --workflow profile.yml --branch main --status success '*) [[ -n ${BEFORE:-} ]] || exit 0
+	echo 41 ;;
 *) exit 2 ;;
 esac
 `

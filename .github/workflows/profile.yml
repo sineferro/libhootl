@@ -1,12 +1,13 @@
 name: profile
 # Where the CPU time of the tests goes, on every push to main and by hand. It is no check: nothing waits for it, and no number
-# fails it. The release of a commit takes its profile, which later runs are compared with.
+# fails it. A run is compared with the last one on main.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read # for the profile of the last run on main
 jobs:
   profile:
     name: profile

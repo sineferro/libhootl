@@ -8,12 +8,12 @@ inputs:
     description: That of the profiles of benchmarks. It may be empty, or not there
     default: local/profile/benchmarks
   baseline:
-    description: The profile of tests to compare with. Without it the file profile-tests.pb.gz of the latest release, if it has one
+    description: The profile of tests to compare with. Without it that of the last run of this workflow on main that passed, if any
   name:
     description: The artifact that the results are uploaded as
     default: profile
   token:
-    description: The token that reads the latest release
+    description: The token that reads the last run, which needs the permission actions read
     default: ${{ github.token }}
 runs:
   using: composite
@@ -31,6 +31,7 @@ runs:
         TESTS: ${{ inputs.tests }}
         BENCHMARKS: ${{ inputs.benchmarks }}
         BASELINE: ${{ inputs.baseline }}
+        NAME: ${{ inputs.name }}
       run: |
         set +e
         shopt -s nullglob
@@ -73,10 +74,14 @@ runs:
         # The baseline is one of tests. A run without one is no fault.
         if [[ -e $out/profile-tests.pb.gz ]]; then
           if [[ -z $BASELINE ]]; then
-            if gh release download -R "$GITHUB_REPOSITORY" -p profile-tests.pb.gz -D "$work/release"; then
-              BASELINE=$work/release/profile-tests.pb.gz
+            # The run of this workflow is named by its file: owner/name/.github/workflows/FILE@REF.
+            workflow=${GITHUB_WORKFLOW_REF%@*}
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "${workflow##*/}" --branch main --status success \
+              --limit 1 --json databaseId --jq '.[0].databaseId')
+            if [[ -n $run ]] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$work/last"; then
+              BASELINE=$work/last/profile-tests.pb.gz
             else
-              echo 'profile: no release has a profile to compare with'
+              echo 'profile: no run of main has a profile to compare with'
             fi
           fi
           if [[ -n $BASELINE ]]; then

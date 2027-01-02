@@ -104,7 +104,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # for the draft
-      actions: read # for the CPU profile of the commit
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: needs.archives.result == 'success'
@@ -132,18 +131,3 @@ jobs:
           if [[ $TAG == tools/* ]]; then kind+=(--latest=false); fi
           if [[ $TAG == tools/* ]]; then kind+=(dist/*); fi
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes "${kind[@]}"
-      # Later runs of the workflow profile compare with it. A release without one is a release all the same.
-      - name: the CPU profile of the commit
-        if: ${{ !startsWith(github.ref_name, 'tools/') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          COMMIT: ${{ needs.check.outputs.commit }}
-        run: |
-          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow profile.yml --commit "$COMMIT" --status success \
-            --json databaseId --jq '.[0].databaseId') || run=
-          if [[ -n $run ]] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n profile -D profile; then
-            gh release upload "$TAG" -R "$GITHUB_REPOSITORY" profile/profile-*.pb.gz || echo '::warning::the profile is not attached'
-          else
-            echo '::warning::there is no CPU profile of this commit to attach'
-          fi
