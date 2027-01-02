@@ -46,7 +46,7 @@ linters:
       - path: _test\.go
         linters: [errcheck, forbidigo, gosec]
       # The clock itself, and the bounds of a test that hangs.
-      - path: ^(clock|testing|qemu/devices/espi/espitest)/
+      - path: ^(clock|testing|qemu/devices/espi/espitest|qemu/qemutest)/
         linters: [forbidigo]
       # errcheck tells of an error that nobody looks at, and it knows a Close on the way out.
       - linters: [gosec]

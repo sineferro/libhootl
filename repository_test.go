@@ -80,6 +80,7 @@ var layers = repocheck.Layers{
 		"qemu/devices/pldm/internal/mctp":    {"qemu/devices/i2c"},
 		"qemu/devices/pldm/internal/message": {},
 		"qemu/e2e":                           {},
+		"qemu/qemutest":                      {"process/group", "qemu/child", "testing", "testing/isolate"},
 		"qemu/qmp":                           {"clock", "encoding/jsonwalk"},
 		"redfish":                            {"encoding/jsondoc"},
 		"redfish/dmtf":                       {},
@@ -107,7 +108,7 @@ var layers = repocheck.Layers{
 	Guarded: []string{"github.com/sineferro", "github.com/danielgtaylor", "github.com/graph-gophers", "github.com/spf13",
 		"github.com/yuin", "go.yaml.in", "golang.org/x/crypto", "golang.org/x/net", "testing"},
 	ForTests: []string{"clock/clocktest", "files/sealed/sealedtest", "net/rmcp/rmcptest",
-		"qemu/devices/espi/espitest", "qemu/devices/inband/inbandtest", "redact/credential/credentialtest",
+		"qemu/devices/espi/espitest", "qemu/devices/inband/inbandtest", "qemu/qemutest", "redact/credential/credentialtest",
 		"redfish/redfishtest", "testing/..."},
 }
 

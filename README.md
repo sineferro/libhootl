@@ -174,6 +174,7 @@ The sessions over a network are in `net/rmcp`, and the way between a server and 
 |---|---|
 | `qemu/child` | Runs a QEMU as a child, with its monitor and its console on inherited streams, and ends all that it started. It does not outlive the calling program, even if that is killed. Also the arguments for its streams and accelerators, and a buffer of the newest text of a console |
 | `qemu/qmp` | Controls a running QEMU through its monitor: runs commands and receives events |
+| `qemu/qemutest` | A fake QEMU for tests of what runs one: the test binary plays the monitor and the console as a script or a recording says, and a project adds its own devices |
 
 ## Devices for a machine in QEMU
 

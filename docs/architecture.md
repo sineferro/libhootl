@@ -104,6 +104,8 @@ is allowed. A package without an entry fails the test, and so does an entry that
 `qemu/child` runs its QEMU by `process/group`, and adds what only a QEMU has: the streams of its monitor and its console, and an
 end in the right order, so that the last words of the console are read. With `process/group` you choose between three ends.
 For the network of a QEMU, `net/tap` takes a tap of this computer, or says whether QEMU will get it.
+
+`qemu/qemutest` tests what runs a QEMU without one. Its `Player` is where a project adds the devices that its QEMU has.
 `Killed` needs nothing, and ends the program itself, on Linux only. `Reaped` ends all that it started, on every system, and your
 program calls `group.Reaper` first in its `main`. `Left` is for a program that notices by itself.
 
