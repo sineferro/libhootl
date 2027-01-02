@@ -3,11 +3,10 @@
 package service
 
 import (
-	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/libhootl/redfish/dmtf"
 )
 
@@ -27,10 +26,7 @@ func problem(status int, id string, args ...string) *Problem { return &Problem{s
 // program: the client hears of an internal error.
 func (q *request) fail(p *Problem) {
 	m, ok := dmtf.BaseMessage(p.ID)
-	for i := range len(p.Args) + 1 {
-		ok = ok && strings.Contains(m.Text, "%"+strconv.Itoa(i+1)) == (i < len(p.Args))
-	}
-	if !ok {
+	if !ok || len(p.Args) != m.Args() {
 		q.internal("there is no such message, or it takes other arguments", p)
 		return
 	}
@@ -38,20 +34,8 @@ func (q *request) fail(p *Problem) {
 	if status == 0 {
 		status = http.StatusBadRequest
 	}
-	id, text := dmtf.BaseRegistry+"."+p.ID, m.Fill(p.Args...)
-	b, err := json.Marshal(map[string]any{"error": map[string]any{
-		"code": id, "message": text,
-		"@Message.ExtendedInfo": []any{map[string]any{
-			"@odata.type": "#Message.v1_3_1.Message", "MessageId": id, "Message": text,
-			"MessageArgs": append([]string{}, p.Args...), "MessageSeverity": m.Severity, "Resolution": m.Resolution,
-		}},
-	}})
-	if err != nil {
-		q.log.Error("an error cannot be written", "error", err)
-		q.w.WriteHeader(status)
-		return
-	}
-	q.send(status, "application/json", b)
+	id := dmtf.BaseRegistry + "." + p.ID
+	q.send(status, "application/json", m.ErrorBody(id, id, p.Args))
 }
 
 func (q *request) internal(what string, err error) {
@@ -73,12 +57,7 @@ func (q *request) notFound() {
 		q.fail(problem(http.StatusInternalServerError, "InternalError"))
 		return
 	}
-	segments := strings.Split(q.path, "/")
-	name := segments[len(segments)-1]
-	parent := ""
-	if len(segments) > 1 {
-		parent = segments[len(segments)-2]
-	}
+	parent, name := redfish.LastSegments(q.path)
 	q.fail(problem(http.StatusNotFound, "ResourceNotFound", parent, name))
 }
 

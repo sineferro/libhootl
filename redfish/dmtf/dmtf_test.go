@@ -245,3 +245,27 @@ func TestBaseRegistry(t *testing.T) {
 		t.Fatalf("%v: %q is not of %s", err, first, BaseRegistry)
 	}
 }
+
+func TestArgs(t *testing.T) {
+	for id, want := range map[string]int{"Success": 0, "PropertyMissing": 1, "PropertyValueNotInList": 2} {
+		if m, _ := BaseMessage(id); m.Args() != want {
+			t.Errorf("%s takes %d arguments, want %d", id, m.Args(), want)
+		}
+	}
+}
+
+// The bytes are pinned, as services compare and replay them.
+func TestErrorBody(t *testing.T) {
+	m := Message{Severity: "Critical", Text: "No %1.", Resolution: "Ask."}
+	for _, c := range []struct {
+		args      []string
+		text, say string
+	}{{[]string{"fan"}, "No fan.", `["fan"]`}, {nil, "No %1.", `[]`}} {
+		want := `{"error":{"@Message.ExtendedInfo":[{"@odata.type":"#Message.v1_3_1.Message","Message":"` + c.text +
+			`","MessageArgs":` + c.say + `,"MessageId":"M.1.Fan","MessageSeverity":"Critical","Resolution":"Ask."}],` +
+			`"code":"C.1.Fan","message":"` + c.text + `"}}`
+		if got := string(m.ErrorBody("C.1.Fan", "M.1.Fan", c.args)); got != want {
+			t.Errorf("ErrorBody(%q) = %s, want %s", c.args, got, want)
+		}
+	}
+}

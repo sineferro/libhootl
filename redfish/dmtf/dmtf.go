@@ -13,6 +13,7 @@ package dmtf
 
 import (
 	_ "embed"
+	"encoding/json"
 	"iter"
 	"maps"
 	"strconv"
@@ -288,4 +289,38 @@ func (m Message) Fill(args ...string) string {
 		pairs = append(pairs, "%"+strconv.Itoa(i+1), args[i])
 	}
 	return strings.NewReplacer(pairs...).Replace(m.Text)
+}
+
+// Args is how many arguments the text of the message has places for.
+func (m Message) Args() int {
+	n := 0
+	for strings.Contains(m.Text, "%"+strconv.Itoa(n+1)) {
+		n++
+	}
+	return n
+}
+
+// ErrorBody is the body of an error answer that tells of this message: DMTF's error object with the message in its
+// @Message.ExtendedInfo. code is the code of the error and id the MessageId. It does not check the number of args.
+func (m Message) ErrorBody(code, id string, args []string) []byte {
+	type info struct {
+		Type            string   `json:"@odata.type"`
+		Message         string   `json:"Message"`
+		MessageArgs     []string `json:"MessageArgs"`
+		MessageID       string   `json:"MessageId"`
+		MessageSeverity string   `json:"MessageSeverity"`
+		Resolution      string   `json:"Resolution"`
+	}
+	var v struct {
+		Error struct {
+			Info    []info `json:"@Message.ExtendedInfo"`
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	text := m.Fill(args...)
+	v.Error.Info = []info{{"#Message.v1_3_1.Message", text, append([]string{}, args...), id, m.Severity, m.Resolution}}
+	v.Error.Code, v.Error.Message = code, text
+	b, _ := json.Marshal(v) // strings and slices of strings only
+	return b
 }

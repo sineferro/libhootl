@@ -136,7 +136,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	read := r.Method == http.MethodGet || r.Method == http.MethodHead
-	open := read && (q.path == "/redfish" || q.path == rootPath || q.path == odataPath || q.path == metadataPath) ||
+	open := read && redfish.NeedsNoLogin(q.path) ||
 		r.Method == http.MethodPost && q.path == sessionsPath
 	q.users = s.config.Accounts()
 	who, refused := s.table.authenticate(r.Header, q.users)
@@ -220,7 +220,7 @@ func (q *request) get(query redfish.Query) {
 	if query.Expand == nil && query.Select == nil {
 		tag := etag(res.json)
 		q.w.Header().Set("ETag", tag)
-		if matches(q.r.Header.Values("If-None-Match"), tag) {
+		if redfish.TagNamed(strings.Join(q.r.Header.Values("If-None-Match"), ","), tag) {
 			q.w.WriteHeader(http.StatusNotModified)
 			return
 		}
@@ -366,7 +366,7 @@ func (q *request) action(at string) {
 }
 
 func (q *request) patch(res body) {
-	if given := q.r.Header.Values("If-Match"); len(given) > 0 && !matches(given, etag(res.json)) {
+	if given := q.r.Header.Values("If-Match"); len(given) > 0 && !redfish.TagNamed(strings.Join(given, ","), etag(res.json)) {
 		q.fail(problem(http.StatusPreconditionFailed, "PreconditionFailed"))
 		return
 	}
@@ -422,7 +422,8 @@ func (q *request) send(status int, contentType string, b []byte) {
 	q.w.Header().Set("Content-Length", strconv.Itoa(len(b)))
 	q.w.WriteHeader(status)
 	if q.r.Method != http.MethodHead {
-		_, _ = q.w.Write(b) // a client that has gone is no failure of the service
+		// A client that has gone is no failure. The bytes are JSON or XML that this package encoded.
+		_, _ = q.w.Write(b) //nolint:gosec // not HTML
 	}
 }
 
@@ -430,16 +431,4 @@ func (q *request) send(status int, contentType string, b []byte) {
 func etag(b []byte) string {
 	sum := sha256.Sum256(b)
 	return `"` + hex.EncodeToString(sum[:16]) + `"`
-}
-
-// matches says whether a header of entity tags, as If-Match, names the tag.
-func matches(headers []string, tag string) bool {
-	for _, h := range headers {
-		for one := range strings.SplitSeq(h, ",") {
-			if one = strings.TrimSpace(one); one == tag || one == "*" {
-				return true
-			}
-		}
-	}
-	return false
 }

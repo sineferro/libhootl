@@ -137,7 +137,7 @@ The sessions over a network are in `net/rmcp`, and the way between a server and 
 
 | Package | What it is for |
 |---|---|
-| `redfish` | The rules of Redfish for the bodies and URLs of a service: finds links, reads queries, does `$expand`, reads the properties that a PATCH sets |
+| `redfish` | The rules of Redfish for the bodies and URLs of a service: finds links, reads queries, does `$expand`, reads the properties that a PATCH sets, says which tags an `If-Match` names |
 | `redfish/dmtf` | What DMTF's schemas and messages say: whether a name is standard, whether a property is read-only, the text of a message. Has the data in it, and a program gets only what it asks for |
 | `redfish/service` | A small Redfish service that a simulator puts its resources into: logins, roles, actions, `$expand`, `$select`, ETags and DMTF's errors |
 | `redfish/redfishtest` | The bodies of a complete Redfish service for tests, DMTF's example of a rack server, and a check that a body has only what its schema has |

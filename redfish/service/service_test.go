@@ -542,7 +542,7 @@ func TestPatchAndETag(t *testing.T) {
 	}
 
 	r.want(r.send("PATCH", strip, opsLogin, `{"UserLabel":"x"}`, "If-Match", tag), 412, "PreconditionFailed")
-	r.want(r.send("PATCH", strip, opsLogin, `{"UserLabel":"x"}`, "If-Match", second.head.Get("ETag")), 204, "")
+	r.want(r.send("PATCH", strip, opsLogin, `{"UserLabel":"x"}`, "If-Match", "W/"+second.head.Get("ETag")), 204, "")
 	r.want(r.send("PATCH", strip, opsLogin, `{}`), 400, "NoOperation")
 	r.want(r.send("PATCH", strip, opsLogin, ``), 400, "NoOperation")
 	r.want(r.send("PATCH", strip, opsLogin, `{"UserLabel"`), 400, "MalformedJSON")

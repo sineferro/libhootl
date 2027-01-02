@@ -9,6 +9,7 @@
 //   - ReadPatch reads which properties a PATCH or POST sets.
 //   - LocateAddresses finds properties and the metrics of a MetricReport in the exact bytes of a body.
 //   - NamedSessions finds where a service keeps its sessions.
+//   - NeedsNoLogin, LastSegments and TagNamed have the rules for who may read, what ResourceNotFound names and If-Match.
 //
 // A service for a simulator is in package redfish/service.
 //
