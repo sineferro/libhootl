@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -75,6 +76,27 @@ func running(t *testing.T, env ...string) (c *exec.Cmd, say func(string), watche
 	return c, func(what string) { fmt.Fprintln(in, what) }, children[0]
 }
 
+// untilIgnored waits until the process pid ignores s, as the kernel tells it.
+func untilIgnored(t *testing.T, pid int, s syscall.Signal) {
+	t.Helper()
+	for {
+		status, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", pid))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, after, _ := strings.Cut(string(status), "\nSigIgn:\t")
+		mask, _, _ := strings.Cut(after, "\n")
+		ignored, err := strconv.ParseUint(mask, 16, 64)
+		if err != nil {
+			t.Fatal(err) // as of a process that has ended, which has none
+		}
+		if ignored>>(s-1)&1 == 1 {
+			return
+		}
+		runtime.Gosched()
+	}
+}
+
 // The token reaches the watcher by the pipe alone, and the watcher holds nothing that somebody may read to its end.
 func TestWatcherProcess(t *testing.T) {
 	url, got := above(t)
@@ -100,6 +122,7 @@ func TestWatcherProcess(t *testing.T) {
 		t.Errorf("the watcher is in the session %d, %v", session, err)
 	}
 	// A service manager sends these to all processes of a unit.
+	untilIgnored(t, watcher, syscall.SIGHUP) // the last that it learns to ignore
 	for _, s := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		if err := syscall.Kill(watcher, s); err != nil {
 			t.Fatal(err)

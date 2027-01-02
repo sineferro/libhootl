@@ -48,9 +48,10 @@ const (
 
 // serve is the watcher.
 func serve(pipe io.Reader) {
-	closeInherited() // first, before anything of the watcher's own is opened
-	// A service manager sends these to all processes of a program, and this one has to outlive it.
+	// A service manager sends these to all processes of a program, and this one has to outlive it. First, as the next takes some
+	// milliseconds where a process may have many files open.
 	signal.Ignore(syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	closeInherited()      // before anything of the watcher's own is opened
 	time.Local = time.UTC // a Sentry is told the local time of the sender, and need not learn where that is
 	watch(pipe, clock.Real(), memoryKills)
 }
