@@ -26,6 +26,10 @@ case "$*" in
 	while [[ $1 != -n ]]; do shift; done
 	mkdir -p "$4"
 	[[ $2 != timings-unit-tests ]] || cp "$EVENTS" "$4/test.json" ;;
+'release download '*) [[ -n ${RELEASE:-} ]] || exit 1
+	while [[ $1 != -D ]]; do shift; done
+	mkdir -p "$2"
+	cp "$RELEASE" "$2/profile-tests.pb.gz" ;;
 *) exit 2 ;;
 esac
 `
@@ -38,12 +42,14 @@ runs: {using: composite, steps: [{shell: bash, run: "test -f '${{ inputs.go-vers
 runs: {using: composite, steps: [{shell: bash, run: "cp -r '${{ inputs.path }}' \"$UPLOADED/${{ inputs.name }}\""}]}`,
 }
 
-func TestTheAction(t *testing.T) {
+// playing makes a directory with the stand-ins for gh and the actions of others, and the player of actions.
+func playing(t *testing.T) (dir string, write func(string, string, os.FileMode) string, player string, use []string) {
+	t.Helper()
 	if runtime.GOOS != "linux" {
 		t.Skip("the action is for runners with Linux")
 	}
-	dir := t.TempDir()
-	write := func(name, text string, mode os.FileMode) string {
+	dir = t.TempDir()
+	write = func(name, text string, mode os.FileMode) string {
 		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
@@ -54,16 +60,20 @@ func TestTheAction(t *testing.T) {
 		return path
 	}
 	write("bin/gh", gh, 0o700)
-	events := write("events", passed, 0o600)
-	var use []string
 	for name, text := range standIns {
 		write(name+"/action.yml", text, 0o600)
 		use = append(use, "-use", "actions/"+name+"="+filepath.Join(dir, name))
 	}
-	player := filepath.Join(dir, "playaction")
+	player = filepath.Join(dir, "playaction")
 	if out, err := exec.Command("go", "build", "-o", player, "../../internal/playaction").CombinedOutput(); err != nil {
 		t.Fatalf("%v:\n%s", err, out)
 	}
+	return dir, write, player, use
+}
+
+func TestTheAction(t *testing.T) {
+	dir, write, player, use := playing(t)
+	events := write("events", passed, 0o600)
 	// The DSN is the input alone: what the job has for itself is not it.
 	sentry := sentrytest.Serve(t, "")
 	write("failing/test.json", failing(1), 0o600)

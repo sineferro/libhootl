@@ -137,7 +137,8 @@ func TestRepository(t *testing.T) {
 			"release.yml": "it only publishes a release",
 		},
 		Except: map[string]string{
-			"make e2e": "it needs a QEMU, ipmitool and net-snmp",
+			"make e2e":     "it needs a QEMU, ipmitool and net-snmp",
+			"make profile": "it measures and judges nothing",
 			"sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0": "it sets up the runner",
 			"fetch QEMU":                      "it sets up the runner",
 			"install ipmitool and net-snmp":   "it sets up the runner",

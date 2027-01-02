@@ -16,10 +16,14 @@ TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 # JSONDIR=<dir> also keeps each run's events as go test -json in that directory, for their times. Call keep ends the
 # command of go test: $(call keep,NAME) writes <dir>/NAME.json and shows the text.
 JSONDIR  ?=
+# What make profile runs, and where it puts the CPU profiles. PROFILE_BENCH=./net/wire also profiles the benchmarks of those.
+PROFILE       ?= ./...
+PROFILE_BENCH ?=
+PROFILEDIR    ?= local/profile
 asjson    = $(if $(JSONDIR),-json)
 keep      = $(if $(JSONDIR),| $(GO) run ./cmd/timings record $(JSONDIR)/$(1).json)
 
-.PHONY: test test-action test-clock race e2e fuzz fmt lint cross archives check verdict release-check help
+.PHONY: profile test test-action test-clock race e2e fuzz fmt lint cross archives check verdict release-check help
 
 ## test: every test, those of the repository itself and of tools/ too
 test:
@@ -38,6 +42,22 @@ test-clock:
 race:
 	set -o pipefail; $(GO) test -race $(asjson) $(TESTFLAGS) ./... $(call keep,race)
 	set -o pipefail; $(TOOLS) test -race $(asjson) $(TESTFLAGS) ./... $(call keep,race-tools)
+
+# go test takes the profile of one package at a time. Each is named after its package, with __ for each slash.
+## profile: a CPU profile of the tests of each package, and of the benchmarks of PROFILE_BENCH, into local/profile
+profile:
+	@mkdir -p $(PROFILEDIR)/tests $(PROFILEDIR)/benchmarks; \
+	module=$$($(GO) list -m) || exit 1; failed=""; \
+	take() { kind=$$1; pkg=$$2; shift 2; name=$${pkg#"$$module"}; name=$${name#/}; name=$${name:-$${module##*/}}; \
+		$(GO) test -count=1 "$$@" -cpuprofile $(PROFILEDIR)/$$kind/$${name//\//__}.pb.gz -o $(PROFILEDIR)/test.bin $$pkg || \
+			failed="$$failed $$pkg"; }; \
+	tested=$$($(GO) list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' $(PROFILE)) || exit 1; \
+	for pkg in $$tested; do take tests $$pkg; done; \
+	if [ -n "$(PROFILE_BENCH)" ]; then \
+		measured=$$($(GO) list $(PROFILE_BENCH)) || exit 1; \
+		for pkg in $$measured; do take benchmarks $$pkg -run '^$$' -bench .; done; \
+	fi; \
+	if [ -n "$$failed" ]; then echo "profile: failed:$$failed"; exit 1; fi
 
 ## e2e: the tests against ipmitool, the programs of net-snmp and the QEMU of the directory LIBHOOTL_QEMU, which fail without them
 e2e: export LIBHOOTL_E2E := required
@@ -89,6 +109,7 @@ check: COUNT := 1
 check: lint cross archives test test-action test-clock race
 	@echo 'check: passed. CI also runs, and this did not:'
 	@echo '  make e2e  needs a QEMU, ipmitool and net-snmp'
+	@echo '  make profile  measures where the CPU time of the tests goes, and judges nothing'
 	@echo '  actions/run-release, used in a job of GitHub, where make test-action has a stand-in for that'
 
 ## verdict: fail unless each word of RESULTS is success. The job "ci" judges the other jobs so

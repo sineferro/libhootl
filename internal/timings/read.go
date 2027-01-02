@@ -246,11 +246,11 @@ func (b *builder) note(format string, args ...any) {
 	b.notes = append(b.notes, fmt.Sprintf(format, args...))
 }
 
-// files returns the files of an input, in the order of their names.
-func files(path string) (all []string, err error) {
+// files returns the files of an input, in the order of their names: itself, or those below it with one of the extensions.
+func files(path string, extensions ...string) (all []string, err error) {
 	err = filepath.WalkDir(path, func(at string, d fs.DirEntry, err error) error {
 		ext := filepath.Ext(at)
-		if err == nil && !d.IsDir() && (at == path || d.Type().IsRegular() && (ext == ".json" || ext == ".jsonl")) {
+		if err == nil && !d.IsDir() && (at == path || d.Type().IsRegular() && slices.Contains(extensions, ext)) {
 			all = append(all, at)
 		}
 		if len(all) > maxFiles {

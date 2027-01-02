@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Test timings</title>
+<title><!--title--></title>
 <style>
 :root { color-scheme: light dark; --bg: #fff; --fg: #1a1a1a; --light: 72%; --mark: #c0008f; }
 @media (prefers-color-scheme: dark) { :root { --bg: #16181c; --fg: #e8e8e8; --light: 30%; --mark: #ff7ad9; } }
@@ -23,9 +23,8 @@ input, #reset { font: inherit; }
 </style>
 </head>
 <body>
-<h1>Test timings</h1>
-<p>Widths are <strong>work</strong>, not elapsed time: a bar is the sum of the bars below it and its own rest, and tests that
-run beside each other are each counted. Elapsed time is told for jobs, steps and packages.</p>
+<h1><!--title--></h1>
+<p><!--about--></p>
 <p>Click or press Enter to zoom, Escape to zoom out, arrow keys to move between bars.</p>
 <p><label>Search <input id="search" type="search" autocomplete="off"></label>
 <button id="reset" type="button">Reset zoom</button> <span id="found" role="status"></span></p>
@@ -54,7 +53,7 @@ function time(ms) {
 }
 function share(a, b) { return (b ? 100 * a / b : 0).toFixed(1) + "%"; }
 function say(f) {
-  let s = f.n + ": " + time(f.v) + " of work, " + share(f.v, data.tree.v) + " of all";
+  let s = f.n + ": " + time(f.v) + " of " + data.of + ", " + share(f.v, data.tree.v) + " of all";
   if (f !== focused) s += ", " + share(f.v, focused.v) + " of the view";
   if (f.e) s += "; elapsed " + time(f.e);
   return s;
@@ -121,7 +120,7 @@ search.oninput = () => {
   graph.classList.toggle("searching", query !== "");
   if (query) {
     const [n, v] = count(data.tree);
-    found.textContent = n + " matches, " + share(v, data.tree.v) + " of all work";
+    found.textContent = n + " matches, " + share(v, data.tree.v) + " of all " + data.of;
   } else {
     found.textContent = "";
   }

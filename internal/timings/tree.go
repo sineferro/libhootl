@@ -125,7 +125,7 @@ func buildWithin(most limits, inputs []Input, jobsFile string) (*Report, error) 
 	}
 	b := &builder{left: most}
 	for _, in := range inputs {
-		all, err := files(in.Path)
+		all, err := files(in.Path, ".json", ".jsonl")
 		if err != nil {
 			return nil, err
 		}

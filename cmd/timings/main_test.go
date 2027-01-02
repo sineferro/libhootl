@@ -29,6 +29,7 @@ func TestTheCommandLine(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	files := map[string]string{"a.json": passed, "x=y.json": passed,
+		"cpu.traces": "-----------+---\n      10ms   main.main\n-----------+---\n",
 		"jobs": `{"jobs":[{"name":"unit / tests","workflow_name":"ci","started_at":"2026-05-01T10:00:00Z",` +
 			`"completed_at":"2026-05-01T10:00:02Z","steps":[]}]}`}
 	for name, text := range files {
@@ -51,6 +52,14 @@ func TestTheCommandLine(t *testing.T) {
 		{"report --out o6 none.json", exitcode.Usage, "none.json: no such file", ""},
 		{"report --out o7 --jobs a=b a.json", exitcode.Usage, "no such file", ""},
 		{"report --out= a.json", exitcode.Usage, "--out is given and empty", ""},
+		{"profile --out p1 tests=cpu.traces", exitcode.Done, "", "tests;cpu;main.main 10\n"},
+		{"profile --out p2 ./cpu.traces", exitcode.Done, "", "cpu.traces;cpu;main.main 10\n"},
+		{"profile --out p3 --baseline cpu.traces tests=cpu.traces", exitcode.Done, "", "tests;cpu;main.main 10\n"},
+		{"profile --out p4", exitcode.Done, "", ""},
+		{"profile cpu.traces", exitcode.Usage, `"out" not set`, ""},
+		{"profile --out p5 none.traces", exitcode.Usage, "none.traces: no such file", ""},
+		{"profile --out p6 --baseline none cpu.traces", exitcode.Usage, "no such file", ""},
+		{"profile --out p7 --baseline= cpu.traces", exitcode.Usage, "--baseline is given and empty", ""},
 		{"record deep/er/t.json", exitcode.Done, "ok  \tp\t1.0s\n", ""},
 		{"record", exitcode.Usage, "accepts 1 arg", ""},
 		{"record .", exitcode.Usage, "is a directory", ""},

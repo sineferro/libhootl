@@ -9,8 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -49,21 +47,15 @@ type Slow struct {
 
 // Write puts folded.txt, flamegraph.html, totals.json and summary.md into dir.
 func (r *Report) Write(dir string) error {
-	if err := os.MkdirAll(dir, 0o750); err != nil {
-		return err
-	}
-	for name, text := range map[string][]byte{
+	return write(dir, map[string][]byte{
 		"folded.txt": r.Folded(), "flamegraph.html": r.HTML(), "totals.json": r.JSON(), "summary.md": r.Markdown(),
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), text, 0o644); err != nil { //nolint:gosec // to be read by all
-			return err
-		}
-	}
-	return nil
+	})
 }
 
 // Folded returns the tree as folded stacks with their milliseconds, as flame graph tools read them.
-func (r *Report) Folded() []byte {
+func (r *Report) Folded() []byte { return foldedOf(r.root) }
+
+func foldedOf(root *node) []byte {
 	var b bytes.Buffer
 	var walk func(n *node, stack string)
 	walk = func(n *node, stack string) {
@@ -78,7 +70,7 @@ func (r *Report) Folded() []byte {
 			walk(n.kids[name], below)
 		}
 	}
-	walk(r.root, "")
+	walk(root, "")
 	return b.Bytes()
 }
 
@@ -105,12 +97,26 @@ func framed(name string, n *node) *frame {
 
 // HTML returns a page that draws the tree and needs nothing else.
 func (r *Report) HTML() []byte {
+	return draw(words{
+		Title: "Test timings",
+		About: "Widths are <strong>work</strong>, not elapsed time: a bar is the sum of the bars below it and its own rest, " +
+			"and tests that run beside each other are each counted. Elapsed time is told for jobs, steps and packages.",
+		Of: "work",
+	}, r.root, r.Notes)
+}
+
+// words are what the page says of its bars. About is HTML.
+type words struct{ Title, About, Of string }
+
+func draw(w words, root *node, notes []string) []byte {
 	// Marshal escapes the signs that could end the script around it.
 	data, _ := json.Marshal(struct {
 		Tree  *frame   `json:"tree"`
 		Notes []string `json:"notes"`
-	}{framed("all", r.root), r.Notes})
-	return []byte(strings.Replace(page, "null/*data*/", string(data), 1))
+		Of    string   `json:"of"`
+	}{framed("all", root), notes, w.Of})
+	fill := strings.NewReplacer("<!--title-->", w.Title, "<!--about-->", w.About, "null/*data*/", string(data))
+	return []byte(fill.Replace(page))
 }
 
 func (r *Report) totals() Totals {
@@ -212,14 +218,19 @@ func (r *Report) Markdown() []byte {
 	columns, rows = r.testRows(sorted, func(t measured) bool { return t.leaf && t.total > long })
 	table(&b, "Tests over 30 s without subtests", columns, rows, listedTests)
 
-	if len(r.Notes) > 0 {
-		b.WriteString("\n## Notes\n\n")
-		for _, n := range r.Notes[:min(listedNotes, len(r.Notes))] {
-			fmt.Fprintf(&b, "- %s\n", code(n))
-		}
-		if more := len(r.Notes) - listedNotes; more > 0 {
-			fmt.Fprintf(&b, "- and %d more\n", more)
-		}
-	}
+	noted(&b, r.Notes)
 	return b.Bytes()
+}
+
+func noted(b *bytes.Buffer, notes []string) {
+	if len(notes) == 0 {
+		return
+	}
+	b.WriteString("\n## Notes\n\n")
+	for _, n := range notes[:min(listedNotes, len(notes))] {
+		fmt.Fprintf(b, "- %s\n", code(n))
+	}
+	if more := len(notes) - listedNotes; more > 0 {
+		fmt.Fprintf(b, "- and %d more\n", more)
+	}
 }
