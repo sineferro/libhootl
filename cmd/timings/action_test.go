@@ -29,7 +29,7 @@ case "$*" in
 	while [[ $1 != -n ]]; do shift; done
 	mkdir -p "$4"
 	[[ $2 != timings-unit-tests ]] || cp "$EVENTS" "$4/test.json" ;;
-'run list -R o/r --workflow profile.yml --branch main --status success '*) [[ -n ${BEFORE:-} ]] || exit 0
+'run list -R o/r --workflow profile.yml --branch main --event push --status success '*) [[ -n ${BEFORE:-} ]] || exit 0
 	echo 41 ;;
 *) exit 2 ;;
 esac

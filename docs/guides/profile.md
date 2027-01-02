@@ -1,7 +1,7 @@
 # Where the CPU time of tests goes
 
 The action `actions/profile` writes where the CPU time of the tests and benchmarks of a run went, lists the functions that
-take most, and says which grew since the last run on `main`. It measures and judges nothing: no number fails a job. It draws
+take most, and says which grew since the last push to `main`. It measures and judges nothing: no number fails a job. It draws
 nothing. [A command](timings.md#drawing-a-page) draws a page from its file by hand.
 
 ## What a project adds
@@ -44,7 +44,7 @@ Put a release and its commit in the place of `COMMIT # vX.Y.Z`. The action needs
 |---|---|---|
 | `tests` | The directory of the profiles of the tests | `local/profile/tests` |
 | `benchmarks` | That of the benchmarks, which may be empty or not there | `local/profile/benchmarks` |
-| `baseline` | A profile of tests to compare with | That of the last run of this workflow on `main` that passed, if any |
+| `baseline` | A profile of tests to compare with | That of the last run of this workflow for a push to `main` that passed, if any |
 | `name` | The artifact of the results | `profile` |
 | `token` | The token that reads that run | That of the job |
 

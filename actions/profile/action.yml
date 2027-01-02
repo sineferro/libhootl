@@ -8,7 +8,7 @@ inputs:
     description: That of the profiles of benchmarks. It may be empty, or not there
     default: local/profile/benchmarks
   baseline:
-    description: The profile of tests to compare with. Without it that of the last run of this workflow on main that passed, if any
+    description: The profile of tests to compare with. Without it that of the last run of this workflow for a push to main that passed, if any
   name:
     description: The artifact that the results are uploaded as
     default: profile
@@ -76,8 +76,8 @@ runs:
           if [[ -z $BASELINE ]]; then
             # The run of this workflow is named by its file: owner/name/.github/workflows/FILE@REF.
             workflow=${GITHUB_WORKFLOW_REF%@*}
-            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "${workflow##*/}" --branch main --status success \
-              --limit 1 --json databaseId --jq '.[0].databaseId')
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow "${workflow##*/}" --branch main --event push \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')
             if [[ -n $run ]] && gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$NAME" -D "$work/last"; then
               BASELINE=$work/last/profile-tests.pb.gz
             else
