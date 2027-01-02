@@ -30,6 +30,8 @@ func TestSwitches(t *testing.T) {
 		{env: map[string]string{"TELL": "http://[::1]:80/x", "TELL_TOKEN": token}, on: true},
 		{env: map[string]string{"SENTRY_DSN": dsn, "SENTRY_ENVIRONMENT": "test"}, on: true},
 		{env: map[string]string{"SENTRY_DSN": "http://k@127.0.0.1:9/pre/7", "SENTRY_ENVIRONMENT": "program"}, on: true},
+		{env: map[string]string{"PROFILES": "yes"}},
+		{env: map[string]string{"PROFILES": "secret-place"}, wrong: "PROFILES"},
 		{env: map[string]string{"TELL": url}, wrong: "TELL_TOKEN"},
 		{env: map[string]string{"TELL": url, "TELL_TOKEN": "short-secret"}, wrong: "TELL_TOKEN"},
 		{env: map[string]string{"TELL": url, "TELL_TOKEN": token + "\nX: y"}, wrong: "TELL_TOKEN"},
@@ -48,7 +50,7 @@ func TestSwitches(t *testing.T) {
 		{env: map[string]string{"SENTRY_DSN": "http://public@sentry.example.invalid/7"}, wrong: "SENTRY_DSN"},
 		{env: map[string]string{"SENTRY_ENVIRONMENT": "secret-place"}, wrong: "SENTRY_ENVIRONMENT"},
 	} {
-		for _, name := range []string{"TELL", "TELL_TOKEN", "TELL_CA", "SENTRY_DSN", "SENTRY_ENVIRONMENT"} {
+		for _, name := range []string{"TELL", "TELL_TOKEN", "TELL_CA", "SENTRY_DSN", "SENTRY_ENVIRONMENT", "PROFILES"} {
 			t.Setenv("MY_TOOL_"+name, c.env[name])
 		}
 		_, on, err := read("my-tool")
@@ -93,12 +95,27 @@ func TestWrongSwitch(t *testing.T) {
 func TestHelp(t *testing.T) {
 	help := Help("my-tool")
 	for _, name := range []string{"MY_TOOL_TELL ", "MY_TOOL_TELL_TOKEN ", "MY_TOOL_TELL_CA ", "MY_TOOL_SENTRY_DSN ",
-		"MY_TOOL_SENTRY_ENVIRONMENT "} {
+		"MY_TOOL_SENTRY_ENVIRONMENT ", "MY_TOOL_PROFILES "} {
 		if !strings.Contains(help, "\n  "+name) {
 			t.Errorf("the help has no %s:\n%s", name, help)
 		}
 	}
 	if strings.Contains(help, "NAME_") {
 		t.Error(help)
+	}
+}
+
+// The switch of the profiles is for the program, which asks for it, and needs no watcher.
+func TestProfilesSwitch(t *testing.T) {
+	for _, value := range []string{"", "yes"} {
+		t.Setenv("LAMP_PROFILES", value)
+		asked, kept, code := false, "", 0
+		said := capture(t, func() {
+			code = Run("lamp", "", func() (int, error) { asked, kept = Profiles(), os.Getenv("LAMP_PROFILES"); return 0, nil })
+		})
+		line := "lamp: the operator API serves profiles at /debug/pprof/, as LAMP_PROFILES says\n"
+		if code != 0 || asked != (value == "yes") || kept != "" || (said == line) != asked || !asked && said != "" {
+			t.Errorf("%q: code %d, profiles %t, left %q, said %q", value, code, asked, kept, said)
+		}
 	}
 }

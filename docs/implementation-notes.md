@@ -340,6 +340,12 @@ So the first step is needed, although it looks like a second count of the same.
 **Trap.** A name that the client gives a field is in the answer wherever that field is. So long names and many of them make each
 visit count for more.
 
+## Profiles beside an API: api/endpoint
+
+Importing `net/http/pprof` registers its handlers on `http.DefaultServeMux`, with the command line, and without a token. So no
+program here may serve that mux: `endpoint` has its own, serves the profiles behind the token only, and answers 404 for the
+command line.
+
 ## Events for a Sentry: net/sentry
 
 - Sentry's library adds to every event what it finds out: the name of the computer, the modules of the binary, the system and

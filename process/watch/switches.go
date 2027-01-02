@@ -27,6 +27,7 @@ const (
 	caSwitch          = "TELL_CA"
 	dsnSwitch         = "SENTRY_DSN"
 	environmentSwitch = "SENTRY_ENVIRONMENT"
+	profilesSwitch    = "PROFILES"
 )
 
 // prefix is what the switches of the program name begin with.
@@ -46,10 +47,14 @@ func read(name string) (s settings, on bool, err error) {
 	s.URL, s.Token = take(tellSwitch), take(tokenSwitch)
 	ca := take(caSwitch)
 	s.DSN, s.Environment = take(dsnSwitch), take(environmentSwitch)
+	profiles := take(profilesSwitch)
 	wrong := func(which, what string) (settings, bool, error) {
 		return settings{}, false, fmt.Errorf("%s%s %s", at, which, what)
 	}
+	s.Profiles = profiles == "yes"
 	switch {
+	case profiles != "" && !s.Profiles:
+		return wrong(profilesSwitch, "is yes")
 	case s.Environment != "" && !slices.Contains([]string{"program", "lab", "test"}, s.Environment):
 		return wrong(environmentSwitch, "is program, lab or test")
 	case s.URL == "" && s.Token != "":

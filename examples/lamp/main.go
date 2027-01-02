@@ -65,7 +65,7 @@ func serve() *cobra.Command {
 				return exitcode.Usage.Of(err)
 			}
 			log := slog.New(slog.NewTextHandler(cmd.ErrOrStderr(), nil))
-			at.Log = log
+			at.Log, at.Profiles = log, watch.Profiles()
 			server, err := endpoint.Open(at) // before the slow part of a start
 			if err != nil {
 				return err

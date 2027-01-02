@@ -63,6 +63,8 @@ type settings struct {
 	DSN         string `json:"dsn"`
 	Environment string `json:"environment"`
 	Core        bool   `json:"core"` // a crash ends the program by SIGABRT, and not with a code
+
+	Profiles bool `json:"-"` // for the program itself, the watcher has no use for it
 }
 
 type end struct {
@@ -72,6 +74,12 @@ type end struct {
 
 var clocked = clock.Real // a test gives process 1 a driven clock
 
+var profiles bool // what Profiles returns, set before the program's function is called
+
+// Profiles says whether the switch NAME_PROFILES asks for profiles, for endpoint.Config.Profiles. It is set once Run calls
+// the program's function.
+func Profiles() bool { return profiles }
+
 // Help is the text about the switches, for the help of the root command of the program name.
 func Help(name string) string {
 	return strings.ReplaceAll(`All of these are off unless set. Nothing is sent to anybody without them.
@@ -79,7 +87,8 @@ func Help(name string) string {
   NAME_TELL_TOKEN  the bearer token for it
   NAME_TELL_CA     a PEM file to trust for that URL, in place of what the system trusts
   NAME_SENTRY_DSN  the DSN of a Sentry, which gets crashes and internal errors, without their words
-  NAME_SENTRY_ENVIRONMENT  program, lab or test`, "NAME_", prefix(name))
+  NAME_SENTRY_ENVIRONMENT  program, lab or test
+  NAME_PROFILES    yes: Go's profiles at /debug/pprof/ of the operator API, for its full token alone`, "NAME_", prefix(name))
 }
 
 // Run is the end of a main function. If this process was started as a watcher, it does that work and returns 0. Otherwise it
@@ -116,6 +125,10 @@ func Run(name, stamp string, f func() (int, error)) int {
 		}
 		s.Core = os.Getenv("GOTRACEBACK") == "crash"
 		tell = start(s, from)
+	}
+	if profiles = s.Profiles; profiles {
+		fmt.Fprintf(os.Stderr, "%s: the operator API serves profiles at %s, as %s says\n", name, "/debug/pprof/",
+			prefix(name)+profilesSwitch)
 	}
 	code, err := f()
 	if tell != nil {

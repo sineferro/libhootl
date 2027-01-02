@@ -31,6 +31,7 @@ variables out of its environment, so no process that it starts gets them.
 | `LAMP_TELL_CA` | A PEM file to trust for that URL, in place of what the system trusts |
 | `LAMP_SENTRY_DSN` | The DSN of a Sentry, which is told of [the errors](#errors-to-a-sentry). `http://` only for a loopback address |
 | `LAMP_SENTRY_ENVIRONMENT` | `program` (also if not given), `lab` or `test` |
+| `LAMP_PROFILES` | `yes`: [profiles](program.md#profiles-of-a-running-program) on the operator API. Nothing is told to anybody |
 
 `SENTRY_DSN` without a program's name is never read: where it is set, it is usually meant for another program.
 

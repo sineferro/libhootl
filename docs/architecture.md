@@ -30,6 +30,7 @@ form of it.
 
 - `clock` imports no other package of the module, and what waits as a part of a simulation or for a peer takes a `clock.Clock`.
 - `api/endpoint` is the top. It puts tokens, certificates, a listener and a server together, so that a program does not have to.
+  It can serve Go's profiles there too, to the token that may do everything.
 - `api/client` does not import `api/operator`, so that who only asks an API gets no huma. `api/driven` knows neither.
 - `api/gqlcall` joins `api/operator` and `api/gqlguard`, which do not know each other. An API without questions gets no GraphQL.
 - `redfish` does not import `redfish/dmtf`, because its rules hold without the data, which is large. `redfish/service` imports
