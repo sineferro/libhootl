@@ -1,0 +1,5 @@
+panic: close of closed channel
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:50 +0x48a

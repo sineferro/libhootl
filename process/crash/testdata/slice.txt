@@ -1,0 +1,5 @@
+panic: runtime error: slice bounds out of range [7:1]
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:41 +0x5fe

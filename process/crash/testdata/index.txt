@@ -1,0 +1,5 @@
+panic: runtime error: index out of range [7] with length 1
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:38 +0x605

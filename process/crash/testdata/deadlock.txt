@@ -1,0 +1,12 @@
+
+goroutine 1 [sync.Mutex.Lock]:
+internal/sync.runtime_SemacquireMutex(0x0?, 0xe0?, 0x562ef0?)
+	/usr/lib/go/src/runtime/sema.go:95 +0x25
+internal/sync.(*Mutex).lockSlow(0x91a888e6128)
+	/usr/lib/go/src/internal/sync/mutex.go:149 +0x15a
+internal/sync.(*Mutex).Lock(...)
+	/usr/lib/go/src/internal/sync/mutex.go:70
+sync.(*Mutex).Lock(...)
+	/usr/lib/go/src/sync/mutex.go:46
+main.main()
+	/var/tmp/a/watch1/gen/main.go:56 +0x2fb

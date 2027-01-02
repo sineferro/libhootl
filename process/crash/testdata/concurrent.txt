@@ -1,0 +1,8 @@
+
+goroutine 7 [running]:
+internal/runtime/maps.fatal({0x488d1e?, 0x0?})
+	/usr/lib/go/src/runtime/panic.go:1197 +0x18
+main.main.func3()
+	/var/tmp/a/watch1/gen/main.go:74 +0x28
+created by main.main in goroutine 1
+	/var/tmp/a/watch1/gen/main.go:72 +0x645

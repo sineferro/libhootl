@@ -1,0 +1,240 @@
+
+runtime stack:
+runtime.throw({0x487793?, 0x200000008?})
+	/usr/lib/go/src/runtime/panic.go:1245 +0x48 fp=0x7fff7388ff48 sp=0x7fff7388ff18 pc=0x476e48
+runtime.newstack()
+	/usr/lib/go/src/runtime/stack.go:1207 +0x5dd fp=0x7fff73890078 sp=0x7fff7388ff48 pc=0x45c8dd
+runtime.morestack()
+	/usr/lib/go/src/runtime/asm_amd64.s:650 +0x7b fp=0x7fff73890080 sp=0x7fff73890078 pc=0x47ab1b
+
+goroutine 1 gp=0x370e9a5921e0 m=0 mp=0x543ea0 [running]:
+main.deep(0x4f?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x13e fp=0x370e9a7403a8 sp=0x370e9a7403a0 pc=0x4848be
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a740a00 sp=0x370e9a7403a8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a741058 sp=0x370e9a740a00 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a7416b0 sp=0x370e9a741058 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a741d08 sp=0x370e9a7416b0 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a742360 sp=0x370e9a741d08 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a7429b8 sp=0x370e9a742360 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a743010 sp=0x370e9a7429b8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a743668 sp=0x370e9a743010 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a743cc0 sp=0x370e9a743668 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a744318 sp=0x370e9a743cc0 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a744970 sp=0x370e9a744318 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a744fc8 sp=0x370e9a744970 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a745620 sp=0x370e9a744fc8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a745c78 sp=0x370e9a745620 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a7462d0 sp=0x370e9a745c78 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a746928 sp=0x370e9a7462d0 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a746f80 sp=0x370e9a746928 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a7475d8 sp=0x370e9a746f80 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a747c30 sp=0x370e9a7475d8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a748288 sp=0x370e9a747c30 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x25?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a7488e0 sp=0x370e9a748288 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a748f38 sp=0x370e9a7488e0 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a749590 sp=0x370e9a748f38 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a749be8 sp=0x370e9a749590 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74a240 sp=0x370e9a749be8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74a898 sp=0x370e9a74a240 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74aef0 sp=0x370e9a74a898 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74b548 sp=0x370e9a74aef0 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74bba0 sp=0x370e9a74b548 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74c1f8 sp=0x370e9a74bba0 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x11?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74c850 sp=0x370e9a74c1f8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74cea8 sp=0x370e9a74c850 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74d500 sp=0x370e9a74cea8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74db58 sp=0x370e9a74d500 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74e1b0 sp=0x370e9a74db58 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x7?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74e808 sp=0x370e9a74e1b0 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74ee60 sp=0x370e9a74e808 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x3?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74f4b8 sp=0x370e9a74ee60 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.deep(0x0?)
+	/var/tmp/a/watch1/gen/main.go:20 +0x109 fp=0x370e9a74fb10 sp=0x370e9a74f4b8 pc=0x484889
+main.deep(...)
+	/var/tmp/a/watch1/gen/main.go:20
+main.main()
+	/var/tmp/a/watch1/gen/main.go:59 +0x277 fp=0x370e9a74feb8 sp=0x370e9a74fb10 pc=0x484b57
+runtime.main()
+	/usr/lib/go/src/runtime/proc.go:302 +0x427 fp=0x370e9a74ffe0 sp=0x370e9a74feb8 pc=0x445f27
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x370e9a74ffe8 sp=0x370e9a74ffe0 pc=0x47c381
+
+goroutine 2 gp=0x370e9a592780 m=nil [force gc (idle)]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x370e9a646fa8 sp=0x370e9a646f88 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.forcegchelper()
+	/usr/lib/go/src/runtime/proc.go:387 +0xb3 fp=0x370e9a646fe0 sp=0x370e9a646fa8 pc=0x4461f3
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x370e9a646fe8 sp=0x370e9a646fe0 pc=0x47c381
+created by runtime.init.7 in goroutine 1
+	/usr/lib/go/src/runtime/proc.go:375 +0x1a
+
+goroutine 3 gp=0x370e9a592d20 m=nil [GC sweep wait]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x370e9a647788 sp=0x370e9a647768 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.bgsweep(0x370e9a5b2100)
+	/usr/lib/go/src/runtime/mgcsweep.go:279 +0x94 fp=0x370e9a6477c8 sp=0x370e9a647788 pc=0x4321b4
+runtime.gcenable.gowrap1()
+	/usr/lib/go/src/runtime/mgc.go:214 +0x17 fp=0x370e9a6477e0 sp=0x370e9a6477c8 pc=0x4707d7
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x370e9a6477e8 sp=0x370e9a6477e0 pc=0x47c381
+created by runtime.gcenable in goroutine 1
+	/usr/lib/go/src/runtime/mgc.go:214 +0x66
+
+goroutine 4 gp=0x370e9a592f00 m=nil [GC scavenge wait]:
+runtime.gopark(0x370e9a5b2100?, 0x48ea40?, 0x1?, 0x0?, 0x370e9a592f00?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x370e9a647f78 sp=0x370e9a647f58 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.(*scavengerState).park(0x542ea0)
+	/usr/lib/go/src/runtime/mgcscavenge.go:425 +0x49 fp=0x370e9a647fa8 sp=0x370e9a647f78 pc=0x42fd89
+runtime.bgscavenge(0x370e9a5b2100)
+	/usr/lib/go/src/runtime/mgcscavenge.go:653 +0x3c fp=0x370e9a647fc8 sp=0x370e9a647fa8 pc=0x4302dc
+runtime.gcenable.gowrap2()
+	/usr/lib/go/src/runtime/mgc.go:215 +0x17 fp=0x370e9a647fe0 sp=0x370e9a647fc8 pc=0x470797
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x370e9a647fe8 sp=0x370e9a647fe0 pc=0x47c381
+created by runtime.gcenable in goroutine 1
+	/usr/lib/go/src/runtime/mgc.go:215 +0xa5
+
+goroutine 17 gp=0x370e9a70a000 m=nil [GOMAXPROCS updater (idle)]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x370e9a642788 sp=0x370e9a642768 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.updateMaxProcsGoroutine()
+	/usr/lib/go/src/runtime/proc.go:7146 +0xe7 fp=0x370e9a6427e0 sp=0x370e9a642788 pc=0x453567
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x370e9a6427e8 sp=0x370e9a6427e0 pc=0x47c381
+created by runtime.defaultGOMAXPROCSUpdateEnable in goroutine 1
+	/usr/lib/go/src/runtime/proc.go:7134 +0x37
+
+goroutine 18 gp=0x370e9a70a1e0 m=nil [finalizer wait]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x370e9a642e20 sp=0x370e9a642e00 pc=0x476f2a
+runtime.runFinalizers()
+	/usr/lib/go/src/runtime/mfinal.go:210 +0x107 fp=0x370e9a642fe0 sp=0x370e9a642e20 pc=0x423587
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x370e9a642fe8 sp=0x370e9a642fe0 pc=0x47c381
+created by runtime.createfing in goroutine 1
+	/usr/lib/go/src/runtime/mfinal.go:172 +0x3d

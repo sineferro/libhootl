@@ -1,0 +1,104 @@
+SIGQUIT: quit
+PC=0x40c84e m=0 sigcode=0
+
+goroutine 1 gp=0x373a4cfda1e0 m=0 mp=0x543ea0 [running]:
+internal/runtime/syscall/linux.Syscall6()
+	/usr/lib/go/src/internal/runtime/syscall/linux/asm_linux_amd64.s:36 +0xe fp=0x373a4d0b6a50 sp=0x373a4d0b6a48 pc=0x40c84e
+syscall.RawSyscall6(0x373a4cfea150?, 0x48600f?, 0x2?, 0x0?, 0x0?, 0x0?, 0x4814e0?)
+	/usr/lib/go/src/syscall/syscall_linux.go:65 +0xd fp=0x373a4d0b6a98 sp=0x373a4d0b6a50 pc=0x48184d
+syscall.RawSyscall(0x373a4d0b6b00?, 0x4831ac?, 0x48600f?, 0x2?)
+	/usr/lib/go/src/syscall/syscall_linux.go:56 +0x15 fp=0x373a4d0b6ae0 sp=0x373a4d0b6a98 pc=0x481835
+syscall.Kill(0x27?, 0x0?)
+	/usr/lib/go/src/syscall/zsyscall_linux_amd64.go:611 +0x25 fp=0x373a4d0b6b10 sp=0x373a4d0b6ae0 pc=0x481025
+main.main()
+	/var/tmp/a/watch1/gen/main.go:61 +0x34f fp=0x373a4d0b6eb8 sp=0x373a4d0b6b10 pc=0x484c2f
+runtime.main()
+	/usr/lib/go/src/runtime/proc.go:302 +0x427 fp=0x373a4d0b6fe0 sp=0x373a4d0b6eb8 pc=0x445f27
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x373a4d0b6fe8 sp=0x373a4d0b6fe0 pc=0x47c381
+
+goroutine 2 gp=0x373a4cfda780 m=nil [force gc (idle)]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x373a4d08efa8 sp=0x373a4d08ef88 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.forcegchelper()
+	/usr/lib/go/src/runtime/proc.go:387 +0xb3 fp=0x373a4d08efe0 sp=0x373a4d08efa8 pc=0x4461f3
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x373a4d08efe8 sp=0x373a4d08efe0 pc=0x47c381
+created by runtime.init.7 in goroutine 1
+	/usr/lib/go/src/runtime/proc.go:375 +0x1a
+
+goroutine 3 gp=0x373a4cfdad20 m=nil [GC sweep wait]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x373a4d08f788 sp=0x373a4d08f768 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.bgsweep(0x373a4cffa100)
+	/usr/lib/go/src/runtime/mgcsweep.go:279 +0x94 fp=0x373a4d08f7c8 sp=0x373a4d08f788 pc=0x4321b4
+runtime.gcenable.gowrap1()
+	/usr/lib/go/src/runtime/mgc.go:214 +0x17 fp=0x373a4d08f7e0 sp=0x373a4d08f7c8 pc=0x4707d7
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x373a4d08f7e8 sp=0x373a4d08f7e0 pc=0x47c381
+created by runtime.gcenable in goroutine 1
+	/usr/lib/go/src/runtime/mgc.go:214 +0x66
+
+goroutine 4 gp=0x373a4cfdaf00 m=nil [GC scavenge wait]:
+runtime.gopark(0x373a4cffa100?, 0x48ea40?, 0x1?, 0x0?, 0x373a4cfdaf00?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x373a4d08ff78 sp=0x373a4d08ff58 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.(*scavengerState).park(0x542ea0)
+	/usr/lib/go/src/runtime/mgcscavenge.go:425 +0x49 fp=0x373a4d08ffa8 sp=0x373a4d08ff78 pc=0x42fd89
+runtime.bgscavenge(0x373a4cffa100)
+	/usr/lib/go/src/runtime/mgcscavenge.go:653 +0x3c fp=0x373a4d08ffc8 sp=0x373a4d08ffa8 pc=0x4302dc
+runtime.gcenable.gowrap2()
+	/usr/lib/go/src/runtime/mgc.go:215 +0x17 fp=0x373a4d08ffe0 sp=0x373a4d08ffc8 pc=0x470797
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x373a4d08ffe8 sp=0x373a4d08ffe0 pc=0x47c381
+created by runtime.gcenable in goroutine 1
+	/usr/lib/go/src/runtime/mgc.go:215 +0xa5
+
+goroutine 5 gp=0x373a4cfdb4a0 m=nil [GOMAXPROCS updater (idle)]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x373a4d08e788 sp=0x373a4d08e768 pc=0x476f2a
+runtime.goparkunlock(...)
+	/usr/lib/go/src/runtime/proc.go:480
+runtime.updateMaxProcsGoroutine()
+	/usr/lib/go/src/runtime/proc.go:7146 +0xe7 fp=0x373a4d08e7e0 sp=0x373a4d08e788 pc=0x453567
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x373a4d08e7e8 sp=0x373a4d08e7e0 pc=0x47c381
+created by runtime.defaultGOMAXPROCSUpdateEnable in goroutine 1
+	/usr/lib/go/src/runtime/proc.go:7134 +0x37
+
+goroutine 6 gp=0x373a4cfdb680 m=nil [finalizer wait]:
+runtime.gopark(0x0?, 0x0?, 0x0?, 0x0?, 0x0?)
+	/usr/lib/go/src/runtime/proc.go:474 +0xca fp=0x373a4d090620 sp=0x373a4d090600 pc=0x476f2a
+runtime.runFinalizers()
+	/usr/lib/go/src/runtime/mfinal.go:210 +0x107 fp=0x373a4d0907e0 sp=0x373a4d090620 pc=0x423587
+runtime.goexit({})
+	/usr/lib/go/src/runtime/asm_amd64.s:1264 +0x1 fp=0x373a4d0907e8 sp=0x373a4d0907e0 pc=0x47c381
+created by runtime.createfing in goroutine 1
+	/usr/lib/go/src/runtime/mfinal.go:172 +0x3d
+
+rax    0x0
+rbx    0x1fdb18
+rcx    0x40c84e
+rdx    0x0
+rdi    0x1fdb18
+rsi    0x3
+rbp    0x373a4d0b6a88
+rsp    0x373a4d0b6a48
+r8     0x0
+r9     0x0
+r10    0x0
+r11    0x206
+r12    0x2
+r13    0x373a4d0daaf8
+r14    0x373a4cfda1e0
+r15    0x4
+rip    0x40c84e
+rflags 0x206
+cs     0x33
+fs     0x0
+gs     0x0

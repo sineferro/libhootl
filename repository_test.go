@@ -14,6 +14,7 @@ var layers = repocheck.Layers{
 	May: map[string][]string{
 		"api/client": {"clock", "clock/duration", "files/bounded"},
 		"api/driven": {"clock", "clock/duration"},
+		"api/ended":  {"clock/duration"},
 		"api/endpoint": {"api/operator", "cli/exitcode", "files/reread", "files/secret", "net/httpserver", "net/listen",
 			"net/tlsfiles"},
 		"api/eventlog":      {"clock", "clock/duration", "net/httpserver"},
@@ -67,6 +68,7 @@ var layers = repocheck.Layers{
 		"pcie/configspace":           {},
 		"pcie/pci":                   {},
 		"pcie/vfiouser":              {"clock", "net/listen", "pcie/configspace"},
+		"process/crash":              {},
 		"process/group":              {},
 		"qemu/child":                 {"clock", "process/group", "qemu/qmp"},
 		"qemu/devices/espi":          {"clock"},

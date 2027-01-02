@@ -1,0 +1,9 @@
+panic: generic
+
+goroutine 1 [running]:
+main.main.func2(0x48600f?)
+	/var/tmp/a/watch1/gen/main.go:68 +0x25
+example.com/house/lamp%2ev2.Map[...]({0x29ca07bcae78?, 0x2, 0x1b6}, 0x539398?)
+	/var/tmp/a/watch1/gen/lamp.v2/l.go:11 +0x33
+main.main()
+	/var/tmp/a/watch1/gen/main.go:68 +0x205

@@ -1,0 +1,5 @@
+panic: runtime error: integer divide by zero
+
+goroutine 1 [running]:
+main.main()
+	/var/tmp/a/watch1/gen/main.go:43 +0x5df

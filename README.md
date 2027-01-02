@@ -68,6 +68,7 @@ that there are guides, and pages about the whole.
 | `api/eventlog` | Keeps the newest events of a program under numbers. A client goes on from the last number that it has read, can wait for the next event, and is told when it has missed some |
 | `api/driven` | The rules between a simulator and the program that drives it: numbers by which nothing is done twice, a parent that is missed, a time that goes by a line, a hold for snapshots of one instant |
 | `api/validity` | Keeps the reasons why a run of a program is not valid. Each holds from the event that raised it until an operator who has read that event accepts it |
+| `api/ended` | The message by which a program that has ended is told of: how it ended, its exit code, and the text of its crash |
 
 ## JSON
 
@@ -100,6 +101,7 @@ that there are guides, and pages about the whole.
 | Package | What it is for |
 |---|---|
 | `process/group` | Runs a program together with everything it starts, and ends all of it together. A reaper does so if the calling program is killed. It never kills a process that is not its own |
+| `process/crash` | Reads the text of a crash of a Go program: its first line, what kind it is, and its stack without arguments and directories |
 
 ## Connections
 

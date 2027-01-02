@@ -58,6 +58,18 @@ answer is given to `New`.
 | Operations and fragments | 16 | `gqlguard.MaxDefinitions` |
 | The bytes of a name | 255 | `gqlguard.maxName` |
 
+## A program that has ended
+
+The texts of the message of `api/ended` are cut to these. `process/crash` reads the text of a crash.
+
+| What | At most | Constant |
+|---|---|---|
+| The bytes of a message's ID | 32 | `ended.MaxID` |
+| The bytes of the program, its version and the reason, each | 64 | `ended.MaxName` |
+| The error | 1 KiB | `ended.MaxError` |
+| The stack | 32 KiB | `ended.MaxStack` |
+| Frames of a stack | 64 | `crash.MaxFrames` |
+
 ## Files
 
 | What | At most | Constant | Past it |
