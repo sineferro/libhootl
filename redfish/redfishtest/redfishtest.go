@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Package redfishtest has the bodies of a complete Redfish service for tests: DMTF's example of a rack server, with more than 270
-// resources.
+// Package redfishtest has what tests of Redfish need. Unknown checks a body against its schema. The rest are the bodies of a
+// complete Redfish service: DMTF's example of a rack server, with more than 270 resources.
 //
-// They are files in the source of this package, not a part of the program, so a test can give their directory to anything that
-// reads files:
+// The bodies are files in the source of this package, not a part of the program, so a test can give their directory to anything
+// that reads files:
 //
 //	body, err := os.ReadFile(filepath.Join(redfishtest.Path(redfishtest.Rackmount), "Systems", "index.json"))
 //

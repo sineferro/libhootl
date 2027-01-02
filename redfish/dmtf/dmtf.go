@@ -228,6 +228,9 @@ func compare(a, b version) int {
 // Message is a message of a registry. In Text, %1 stands for the first argument, %2 for the second, and so on.
 type Message struct{ Severity, Text, Resolution string }
 
+// BaseRegistry begins the MessageId of a message of the Base registry that the data has: BaseRegistry + ".PropertyUnknown".
+const BaseRegistry = "Base.1.24"
+
 // BaseMessage returns a message of the Base registry, which has the messages that every service may use. id is the last part of a
 // MessageId: PropertyUnknown for Base.1.24.PropertyUnknown. It returns false if there is no such message.
 func BaseMessage(id string) (Message, bool) {

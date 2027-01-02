@@ -235,3 +235,13 @@ func BenchmarkPropertiesFile(b *testing.B) {
 		readSchemas(propertiesFile)
 	}
 }
+
+// The prefix of a MessageId names the version that the data is of.
+func TestBaseRegistry(t *testing.T) {
+	data, err := os.ReadFile("messages.txt")
+	first, _, _ := strings.Cut(string(data), "\n")
+	_, version, ok := strings.Cut(first, "message registry Base ")
+	if err != nil || !ok || !strings.HasPrefix(strings.TrimSpace(version), strings.TrimPrefix(BaseRegistry, "Base.")+".") {
+		t.Fatalf("%v: %q is not of %s", err, first, BaseRegistry)
+	}
+}
