@@ -114,6 +114,7 @@ that there are guides, and pages about the whole.
 | `net/tlscert` | Makes a self-signed certificate whose key exists only in memory. Reads the certificates in a file, and refuses broken or expired ones |
 | `net/tlsfiles` | Configures the TLS of a server from files that may be renewed while it runs |
 | `net/unixsocket` | Makes a unix socket, for connections or datagrams, that only its owner can open. It replaces one that a killed program left behind |
+| `net/tap` | Takes a tap interface that somebody made beforehand, and says for a person why it cannot. It never makes one. Linux only |
 
 ## IPMI
 
@@ -171,7 +172,7 @@ The sessions over a network are in `net/rmcp`, and the way between a server and 
 
 | Package | What it is for |
 |---|---|
-| `qemu/child` | Runs a QEMU as a child, with its monitor and its console on inherited streams, and ends all that it started. It does not outlive the calling program, even if that is killed |
+| `qemu/child` | Runs a QEMU as a child, with its monitor and its console on inherited streams, and ends all that it started. It does not outlive the calling program, even if that is killed. Also the arguments for its streams and accelerators, and a buffer of the newest text of a console |
 | `qemu/qmp` | Controls a running QEMU through its monitor: runs commands and receives events |
 
 ## Devices for a machine in QEMU

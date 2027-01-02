@@ -57,6 +57,7 @@ var layers = repocheck.Layers{
 		"net/rmcp":                   {"files/bounded", "ipmi"},
 		"net/rmcp/e2e":               {},
 		"net/rmcp/rmcptest":          {"clock", "ipmi", "net/rmcp"},
+		"net/tap":                    {},
 		"net/tlscert":                {"files/bounded"},
 		"net/tlsfiles":               {"clock", "files/reread", "files/secret", "net/tlscert"},
 		"net/unixsocket":             {"clock"},

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"sync"
 
 	"github.com/sineferro/libhootl/clock"
@@ -21,10 +22,9 @@ func Example() {
 		var mu sync.Mutex
 		qemu, err := child.Start(child.Command{
 			Path: "qemu-system-x86_64",
-			Args: []string{"-display", "none", "-nodefaults", "-S",
-				"-drive", "if=pflash,format=raw,readonly=on,file=" + child.Quote("firmware, the newest.fd"),
-				"-chardev", "socket,id=qmp,fd=3", "-object", "monitor-qmp,id=mon0,chardev=qmp",
-				"-chardev", "socket,id=con,fd=4", "-serial", "chardev:con"},
+			Args: append(child.Streams(), "-display", "none", "-nodefaults", "-S",
+				"-machine", "accel="+child.Accelerators(runtime.GOOS, runtime.GOARCH, "amd64"),
+				"-drive", "if=pflash,format=raw,readonly=on,file="+child.Quote("firmware, the newest.fd")),
 			Stderr: child.Capped(&mu, os.Stderr, child.MaxStderr),
 			Drain:  func(p *child.Process) { _, _ = io.Copy(os.Stdout, p.Console) },
 		})
