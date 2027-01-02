@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -551,6 +552,59 @@ func TestPatchAndETag(t *testing.T) {
 	}
 	r.p.refuse = &service.Problem{ID: "PropertyNotWritable", Args: []string{"Name"}}
 	r.want(r.send("PATCH", strip, opsLogin, `{"Name":"x"}`), 400, "PropertyNotWritable")
+}
+
+// ended is a body that says when it has been read to its end.
+type ended struct {
+	io.Reader
+	read func()
+}
+
+func (e ended) Read(b []byte) (int, error) {
+	n, err := e.Reader.Read(b)
+	if err == io.EOF {
+		e.read()
+	}
+	return n, err
+}
+
+// Of two changes that name the same state, one is refused: it would be made to what its client has not seen.
+func TestPatchSideBySide(t *testing.T) {
+	entered, release := make(chan struct{}, 2), make(chan struct{})
+	var r *rig
+	r = newRig(t, func(c *service.Config) {
+		c.Patch = func(context.Context, string, []byte) error {
+			entered <- struct{}{}
+			<-release
+			r.p.mu.Lock()
+			defer r.p.mu.Unlock()
+			r.p.label += "+"
+			return nil
+		}
+	})
+	tag := r.send("GET", strip, eyeLogin, "").head.Get("ETag")
+	read := make(chan struct{})
+	patch := func(body io.Reader) <-chan int {
+		status := make(chan int, 1)
+		req := httptest.NewRequest("PATCH", strip, body)
+		req.SetBasicAuth("ops", "second-secret")
+		req.Header.Set("If-Match", tag)
+		go func() {
+			w := httptest.NewRecorder()
+			r.h.ServeHTTP(w, req)
+			status <- w.Code
+		}()
+		return status
+	}
+	first := patch(strings.NewReader(`{"UserLabel":"one"}`))
+	<-entered
+	var once sync.Once
+	second := patch(ended{strings.NewReader(`{"UserLabel":"two"}`), func() { once.Do(func() { close(read) }) }})
+	<-read
+	close(release)
+	if a, b := <-first, <-second; a != 204 || b != 412 {
+		t.Errorf("the changes were answered with %d and %d, want 204 and 412", a, b)
+	}
 }
 
 func TestExpand(t *testing.T) {

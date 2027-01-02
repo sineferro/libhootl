@@ -27,6 +27,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sineferro/libhootl/clock"
@@ -70,7 +71,8 @@ type Tree interface {
 
 // Config says what a service has.
 type Config struct {
-	// Tree returns the resources as they are now. It is called once for a request. It must not be nil.
+	// Tree returns the resources as they are now. It is called once for a request, and once more for a PATCH with If-Match. It
+	// must not be nil.
 	Tree func() Tree
 
 	// Act does an action: a POST to the target that a resource names in its Actions. body is a JSON object, {} if the request
@@ -79,7 +81,8 @@ type Config struct {
 	Act func(ctx context.Context, target string, body []byte) error
 
 	// Patch changes a resource that the Tree says is patchable, as Act does an action. body is a JSON object that
-	// redfish.ReadPatch accepts, with at least one property. It has to change all or nothing. nil if nothing can be changed.
+	// redfish.ReadPatch accepts, with at least one property. It has to change all or nothing. Calls come one at a time, so that
+	// what If-Match was compared with is what is changed. nil if nothing can be changed.
 	Patch func(ctx context.Context, path string, body []byte) error
 
 	// Accounts returns who may log in, as it is now. It is called once for a request, so it may read a file that has changed. A
@@ -94,9 +97,10 @@ type Config struct {
 }
 
 type server struct {
-	config Config
-	log    *slog.Logger
-	table  table
+	config   Config
+	log      *slog.Logger
+	table    table
+	patching sync.Mutex
 }
 
 // Handler serves the service at /redfish and below it. It panics if Config.Tree or Config.Accounts is nil.
@@ -341,7 +345,7 @@ func (q *request) write() {
 	case !q.mayChange(q.path):
 		q.fail(problem(http.StatusForbidden, "InsufficientPrivilege"))
 	default:
-		q.patch(res)
+		q.patch()
 	}
 }
 
@@ -365,19 +369,39 @@ func (q *request) action(at string) {
 	q.done(q.config.Act(q.r.Context(), q.path, sent))
 }
 
-func (q *request) patch(res body) {
-	if given := q.r.Header.Values("If-Match"); len(given) > 0 && !redfish.TagNamed(strings.Join(given, ","), etag(res.json)) {
-		q.fail(problem(http.StatusPreconditionFailed, "PreconditionFailed"))
-		return
-	}
+func (q *request) patch() {
+	// The body is read first, so that a client that is slow to send it holds up nobody.
 	sent, properties, ok := q.object()
 	switch {
 	case !ok:
 	case properties == 0:
 		q.fail(problem(http.StatusBadRequest, "NoOperation"))
 	default:
-		q.done(q.config.Patch(q.r.Context(), q.path, sent))
+		switch current, err := q.change(sent); {
+		case q.broken:
+			q.notFound()
+		case !current:
+			q.fail(problem(http.StatusPreconditionFailed, "PreconditionFailed"))
+		default:
+			q.done(err)
+		}
 	}
+}
+
+// change calls Config.Patch, unless If-Match names another state than the resource has now, which current then says. It is one
+// at a time, so that nothing is changed between what is compared and what is done. It writes no answer, as a client that is
+// slow to take one must not hold up the others.
+func (q *request) change(sent []byte) (current bool, err error) {
+	q.patching.Lock()
+	defer q.patching.Unlock()
+	if given := q.r.Header.Values("If-Match"); len(given) > 0 {
+		q.tree, q.bodies = nil, nil // as it is now, not as it was when the request came
+		res, ok := q.resource(q.path)
+		if !ok || !redfish.TagNamed(strings.Join(given, ","), etag(res.json)) {
+			return false, nil
+		}
+	}
+	return true, q.config.Patch(q.r.Context(), q.path, sent)
 }
 
 // object reads the body of a request, which is empty or a JSON object, and says how many properties it sets. It has answered the
