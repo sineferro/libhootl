@@ -4,6 +4,7 @@ package endpoint_test
 
 import (
 	"context"
+	"flag"
 	"io"
 	"net"
 	"net/http"
@@ -81,6 +82,9 @@ func TestProfiles(t *testing.T) {
 		{on, admins, "/debug/other", 404, ""},
 		{on, "", "/v0/x", 401, ""},
 	} {
+		if ask.s == on && strings.Contains(ask.path, "/profile?") && flag.Lookup("test.cpuprofile").Value.String() != "" {
+			continue // a process has one CPU profile at a time, and go test takes it
+		}
 		status, body := get(t, ask.s, ask.token, ask.path)
 		if status != ask.status || !strings.Contains(body, ask.says) {
 			t.Errorf("profiles %t, %s with %q: %d, want %d with %q: %.200s",

@@ -14,14 +14,19 @@ import (
 	"github.com/sineferro/libhootl/net/sentry/sentrytest"
 )
 
-const nameVar = "WATCH_TEST_HOSTNAME" // the program names its computer, which it has for itself, and starts again
+const (
+	nameVar = "WATCH_TEST_HOSTNAME" // the program names its computer, which it has for itself, and starts again
+	refused = 77                    // its exit code if the system does not let it, which a panic's would hide
+)
 
 func init() {
 	name := os.Getenv(nameVar)
 	if name == "" {
 		return
 	}
-	if err := unix.Sethostname([]byte(name)); err != nil {
+	if err := unix.Sethostname([]byte(name)); errors.Is(err, syscall.EPERM) {
+		os.Exit(refused)
+	} else if err != nil {
 		panic(err)
 	}
 	if err := os.Unsetenv(nameVar); err != nil {
@@ -46,7 +51,11 @@ func TestSentryHostName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code := codeOf(t, c.Wait()); code != 2 {
+	switch code := codeOf(t, c.Wait()); code {
+	case 2:
+	case refused:
+		t.Skip("this system does not let a program name the computer that it has for itself")
+	default:
 		t.Fatalf("the program ends with %d: %.500s", code, &stderr)
 	}
 	select {
