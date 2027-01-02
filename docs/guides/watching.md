@@ -125,7 +125,8 @@ Sending never delays or changes an end. The watcher does it, asks once, follows 
 
 If a variable asks for it, the program starts its own binary again, as the watcher. One pipe goes to it: the program writes
 what it returned, Go's runtime writes the crash text, and the end of the pipe is the end of the program. The watcher is in a
-session of its own, in `/`, with no file of the program. Its environment has `SSL_CERT_FILE`, `SSL_CERT_DIR`, `HTTPS_PROXY` and
+session of its own, in `/`, with no file of the program: what the program was handed as descriptor 3 or above, as by a shell or
+flock, it closes as its first step. Its environment has `SSL_CERT_FILE`, `SSL_CERT_DIR`, `HTTPS_PROXY` and
 `NO_PROXY` alone. The token reaches it by the pipe. It ignores SIGINT, SIGTERM and SIGHUP, and ends at most 5 s after the
 program.
 
@@ -140,11 +141,15 @@ program.
 
 ## As process 1 of a container
 
-The end of process 1 ends all others in its container, the watcher too. An init before the program, such as that of
-`docker run --init`, ends with the program and does not help. So a program that is process 1, and that has something to tell,
-starts the watcher and then itself, with the same arguments, streams and environment. Process 1 is then only an init:
+The end of process 1 ends all others in its container, the watcher too. An init before the program ends when the program does.
+Behind another init in a container (docker run --init, a shell) nobody is told: leave that init out. So a
+program that is process 1, and that has something to tell, starts the watcher and then itself, with the same arguments, streams
+and environment. Process 1 is then only an init:
 
-- It hands on SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGUSR1 and SIGUSR2 to the program. Other signals do not reach it.
+- It hands on SIGTERM, SIGINT, SIGHUP, SIGQUIT, SIGUSR1 and SIGUSR2 to the program. Other signals do not reach it. A SIGHUP
+  that it was started to ignore, as by nohup, stays ignored.
+- With a terminal, as under `docker run -it`, the program runs in a process group of its own, in the foreground, so that Ctrl-C
+  reaches it once. Ctrl-Z does not stop it, as without the switches: process 1 lets it go on at once.
 - It reaps every process that is left to it.
 - It ends with the program's exit code, or with 128 and the number of the signal that ended the program.
 - After the program's end it waits for the watcher, 5 s at most, and for no other process. A program that cannot be told of so

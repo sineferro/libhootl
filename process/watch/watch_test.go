@@ -21,6 +21,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/sineferro/libhootl/api/ended"
 	"github.com/sineferro/libhootl/cli/program"
 )
@@ -105,6 +107,40 @@ func TestMain(m *testing.M) {
 	}
 	time.Local = time.UTC // as the watcher does
 	os.Exit(m.Run())
+}
+
+// What a shell or flock has handed to the program is not the watcher's to hold, which may live on for a while.
+func TestWatcherHoldsNoFile(t *testing.T) {
+	asked, answer := make(chan struct{}, 1), make(chan struct{})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked <- struct{}{}
+		<-answer
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer s.Close()
+	defer close(answer)
+	read, write, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer read.Close()
+	c := as(t, "done", telling(s.URL)...)
+	c.ExtraFiles = []*os.File{write} // without close-on-exec, as a shell leaves it
+	err = c.Run()
+	write.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-asked // the watcher is at work
+	ends := []unix.PollFd{{Fd: int32(read.Fd()), Events: unix.POLLIN}}
+	for {
+		if _, err := unix.Poll(ends, 0); err != unix.EINTR {
+			break
+		}
+	}
+	if ends[0].Revents&unix.POLLHUP == 0 {
+		t.Error("the watcher holds the pipe that the program was given")
+	}
 }
 
 // above is the program above. It answers each message with 204 and hands it on.

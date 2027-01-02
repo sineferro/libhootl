@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/sineferro/libhootl/api/ended"
 	"github.com/sineferro/libhootl/clock"
 )
@@ -72,6 +74,32 @@ func init() {
 	}
 }
 
+func init() {
+	// terminal says what it reads from its terminal, and then which signals reach it, until SIGUSR1.
+	roles["terminal"] = func() (int, error) {
+		got := make(chan os.Signal, 4)
+		signal.Notify(got, syscall.SIGINT, syscall.SIGUSR1)
+		fmt.Println("running")
+		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+		if err != nil {
+			return 1, err
+		}
+		fmt.Print(line)
+		for s := range got {
+			fmt.Println(s)
+			if s == syscall.SIGUSR1 {
+				break
+			}
+		}
+		return 0, nil
+	}
+	// hup says whether SIGHUP is ignored.
+	roles["hup"] = func() (int, error) {
+		fmt.Println(signal.Ignored(syscall.SIGHUP))
+		return 0, nil
+	}
+}
+
 // ofFirst prepares a role that is process 1.
 func ofFirst() {
 	if path := os.Args[0]; os.Getenv(goneVar) != "" {
@@ -102,8 +130,11 @@ func ofFirst() {
 func asFirst(t *testing.T, c *exec.Cmd) {
 	t.Helper()
 	// With the test binary ends process 1, and with that all in its namespace.
-	c.SysProcAttr = &syscall.SysProcAttr{Cloneflags: syscall.CLONE_NEWUSER | syscall.CLONE_NEWPID, Pdeathsig: syscall.SIGKILL,
-		UidMappings: []syscall.SysProcIDMap{{HostID: os.Getuid(), Size: 1}}}
+	if c.SysProcAttr == nil {
+		c.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	c.SysProcAttr.Cloneflags, c.SysProcAttr.Pdeathsig = syscall.CLONE_NEWUSER|syscall.CLONE_NEWPID, syscall.SIGKILL
+	c.SysProcAttr.UidMappings = []syscall.SysProcIDMap{{HostID: os.Getuid(), Size: 1}}
 	err := c.Start()
 	if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EACCES) {
 		t.Skipf("this system does not let its users have process numbers of their own: %v", err)
@@ -236,6 +267,80 @@ func TestFirstHandsOn(t *testing.T) {
 	}
 	if exit := codeOf(t, c.Wait()); exit != 5 {
 		t.Errorf("process 1 ends with %d", exit)
+	}
+	once(t, got)
+}
+
+// pty is a new terminal: what is written to the first is typed at the second.
+func pty(t *testing.T) (typing, terminal *os.File) {
+	t.Helper()
+	typing, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
+	if err != nil {
+		t.Skipf("no terminal can be had: %v", err)
+	}
+	t.Cleanup(func() { typing.Close() })
+	fd := int(typing.Fd())
+	if err := unix.IoctlSetPointerInt(fd, unix.TIOCSPTLCK, 0); err != nil {
+		t.Fatal(err)
+	}
+	n, err := unix.IoctlGetInt(fd, unix.TIOCGPTN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	terminal, err = os.OpenFile("/dev/pts/"+strconv.Itoa(n), os.O_RDWR|syscall.O_NOCTTY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { terminal.Close() })
+	return typing, terminal
+}
+
+// As under docker run -it: process 1 leads the session of the terminal. A key that signals reaches the program once, and
+// Ctrl-Z, with no shell that would let the program go on, does not stop it for good.
+func TestFirstOnATerminal(t *testing.T) {
+	url, got := above(t)
+	typing, terminal := pty(t)
+	c := as(t, "terminal", telling(url)...)
+	c.Stdin, c.SysProcAttr = terminal, &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	r, err := c.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	asFirst(t, c)
+	out := bufio.NewReader(r)
+	type_ := func(keys, want string) {
+		t.Helper()
+		if _, err := typing.WriteString(keys); err != nil {
+			t.Fatal(err)
+		}
+		if line, err := out.ReadString('\n'); line != want+"\n" {
+			t.Fatalf("after %q the program says %q, %v, want %q", keys, line, err, want)
+		}
+	}
+	type_("", "running")
+	type_("\x1agoes on\n", "goes on")
+	type_("\x03", "interrupt")
+	// Process 1 hands on in the order of the signals, so what it had of Ctrl-C would come first.
+	if err := c.Process.Signal(syscall.SIGUSR1); err != nil {
+		t.Fatal(err)
+	}
+	type_("", syscall.SIGUSR1.String())
+	if err := c.Wait(); err != nil {
+		t.Error(err)
+	}
+	once(t, got)
+}
+
+// A SIGHUP that process 1 was started to ignore, as by nohup, stays ignored for the program.
+func TestFirstKeepsIgnored(t *testing.T) {
+	url, got := above(t)
+	c := as(t, "hup", telling(url)...)
+	c.Path, c.Args = "/bin/sh", []string{"sh", "-c", `trap "" HUP; exec "$0"`, os.Args[0]}
+	var out strings.Builder
+	c.Stdout = &out
+	asFirst(t, c)
+	if err := c.Wait(); err != nil || out.String() != "true\n" {
+		t.Errorf("the program says %q, %v", &out, err)
 	}
 	once(t, got)
 }

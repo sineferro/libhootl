@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/sineferro/libhootl/clock"
 )
 
@@ -35,6 +37,16 @@ func handed(name string) *os.File {
 	return os.NewFile(watchedFD, "watcher")
 }
 
+// leadsTerminal says whether this process 1 leads a session, and its group has the foreground of the terminal on stdin.
+func leadsTerminal() bool {
+	session, err := unix.Getsid(0)
+	if err != nil || session != 1 {
+		return false
+	}
+	group, err := unix.IoctlGetInt(0, unix.TIOCGPGRP)
+	return err == nil && group == 1
+}
+
 // first is what process 1 does in place of the program: it starts the watcher and then the program, which is this binary with
 // the same arguments, streams and environment, and is an init to them. It returns the code with which to end, or an error if
 // the program was not started.
@@ -49,7 +61,11 @@ func first(env []string, watched string, clk clock.Clock) (int, error) {
 	defer signal.Stop(children)
 	defer signal.Stop(signals)
 	signal.Notify(children, syscall.SIGCHLD)
-	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP, syscall.SIGQUIT, syscall.SIGUSR1, syscall.SIGUSR2)
+	handOn := []os.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGQUIT, syscall.SIGUSR1, syscall.SIGUSR2}
+	if !signal.Ignored(syscall.SIGHUP) { // as by nohup, which to ask for it would undo, for the program too
+		handOn = append(handOn, syscall.SIGHUP)
+	}
+	signal.Notify(signals, handOn...)
 	pipe, watcherPID, err := watcher()
 	if err != nil {
 		return 0, err
@@ -60,7 +76,20 @@ func first(env []string, watched string, clk clock.Clock) (int, error) {
 	c.Env = append(c.Env, watched+"="+strconv.Itoa(watchedFD))
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	c.ExtraFiles = []*os.File{pipe}
+	// A terminal signals all of its foreground group, and what process 1 got would reach the program a second time. So the
+	// program has the foreground to itself. Only where process 1 leads the session: it then need not give the terminal back,
+	// and no shell has job control over the two.
+	terminal, waitFor := leadsTerminal(), syscall.WNOHANG
+	if terminal {
+		c.SysProcAttr = &syscall.SysProcAttr{Foreground: true, Ctty: 0}
+		waitFor |= syscall.WUNTRACED
+	}
 	if err := c.Start(); err != nil {
+		if terminal { // the caller goes on as the program, which has to read the terminal
+			signal.Ignore(syscall.SIGTTOU)
+			_ = unix.IoctlSetPointerInt(0, unix.TIOCSPGRP, 1)
+			signal.Reset(syscall.SIGTTOU)
+		}
 		return 0, err
 	}
 	program := c.Process.Pid
@@ -73,12 +102,19 @@ func first(env []string, watched string, clk clock.Clock) (int, error) {
 		// Reaped here and signals sent below, so that none goes to another that has got the program's number.
 		for {
 			var status syscall.WaitStatus
-			pid, err := syscall.Wait4(-1, &status, syscall.WNOHANG, nil)
+			pid, err := syscall.Wait4(-1, &status, waitFor, nil)
 			if err == syscall.EINTR {
 				continue
 			}
 			if pid <= 0 {
 				break
+			}
+			if status.Stopped() {
+				// Ctrl-Z. Without a group of its own the program would not have stopped, as nobody is there to let it go on.
+				if pid == program && status.StopSignal() == syscall.SIGTSTP {
+					_ = syscall.Kill(-program, syscall.SIGCONT)
+				}
+				continue
 			}
 			switch pid {
 			case watcherPID:

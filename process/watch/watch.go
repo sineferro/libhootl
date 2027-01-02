@@ -18,7 +18,9 @@
 //
 // The end of process 1 of a container ends all others in it, the watcher too. So a program that is process 1 and has something
 // to tell starts itself once more, and is only the init of that: it hands signals on, reaps, ends as the program did, and stays
-// up to 5 s for the watcher. The exit code is then that of the program, or 128 and the signal that ended it.
+// up to 5 s for the watcher. The exit code is then that of the program, or 128 and the signal that ended it. Where process 1
+// leads the session of a terminal, as under docker run -it, the program gets the terminal's foreground, so that what is typed
+// signals it once.
 package watch
 
 import (
@@ -88,7 +90,8 @@ func Help(name string) string {
   NAME_TELL_CA     a PEM file to trust for that URL, in place of what the system trusts
   NAME_SENTRY_DSN  the DSN of a Sentry, which gets crashes and internal errors, without their words
   NAME_SENTRY_ENVIRONMENT  program, lab or test
-  NAME_PROFILES    yes: Go's profiles at /debug/pprof/ of the operator API, for its full token alone`, "NAME_", prefix(name))
+  NAME_PROFILES    yes: Go's profiles at /debug/pprof/ of the operator API, for its full token alone
+Behind another init in a container (docker run --init, a shell) nobody is told: leave that init out.`, "NAME_", prefix(name))
 }
 
 // Run is the end of a main function. If this process was started as a watcher, it does that work and returns 0. Otherwise it

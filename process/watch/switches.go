@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sineferro/libhootl/files/bounded"
 	"github.com/sineferro/libhootl/files/secret"
@@ -83,6 +84,8 @@ func read(name string) (s settings, on bool, err error) {
 				return wrong(caSwitch, "is for an address that is https")
 			case err != nil:
 				return wrong(caSwitch, "names a file that cannot be read")
+			case !utf8.Valid(pem):
+				return wrong(caSwitch, "names a file that is not text")
 			case !x509.NewCertPool().AppendCertsFromPEM(pem):
 				return wrong(caSwitch, "names a file without a certificate")
 			}
@@ -97,7 +100,8 @@ var errAddress = errors.New("not an address")
 // address parses an address that is sent to. Without TLS it has to be on this computer.
 func address(text string) (*url.URL, error) {
 	u, err := url.Parse(text)
-	if err != nil || u.Hostname() == "" || u.Scheme != "https" && u.Scheme != "http" {
+	// The watcher gets it in JSON, which has UTF-8 alone, as it does the certificates.
+	if err != nil || !utf8.ValidString(text) || u.Hostname() == "" || u.Scheme != "https" && u.Scheme != "http" {
 		return nil, errAddress
 	}
 	if u.Scheme == "http" {

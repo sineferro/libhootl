@@ -19,6 +19,8 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"github.com/sineferro/libhootl/api/client"
 	"github.com/sineferro/libhootl/api/ended"
 	"github.com/sineferro/libhootl/cli/exitcode"
@@ -32,6 +34,8 @@ import (
 const (
 	maxWords = 32       // lines that are taken as words of the program
 	maxCrash = 64 << 10 // bytes of a crash text that are kept, and of one word
+	// maxDescriptor is above the descriptors that are looked at for one that was inherited.
+	maxDescriptor = 1 << 16
 
 	// patience is how long the watcher tries to tell, after the end of the program.
 	patience = 5 * time.Second
@@ -44,10 +48,26 @@ const (
 
 // serve is the watcher.
 func serve(pipe io.Reader) {
+	closeInherited() // first, before anything of the watcher's own is opened
 	// A service manager sends these to all processes of a program, and this one has to outlive it.
 	signal.Ignore(syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	time.Local = time.UTC // a Sentry is told the local time of the sender, and need not learn where that is
 	watch(pipe, clock.Real(), memoryKills)
+}
+
+// closeInherited closes what the program was handed, as by a shell or flock, and has handed on: the watcher may live on for a
+// while, and would hold a lock or the end of somebody's pipe. All that Go opens is closed on exec, so it was not open before.
+func closeInherited() {
+	most := uint64(maxDescriptor)
+	var limit syscall.Rlimit
+	if syscall.Getrlimit(syscall.RLIMIT_NOFILE, &limit) == nil {
+		most = min(most, uint64(limit.Cur)) //nolint:unconvert // it is signed on some systems
+	}
+	for fd := 3; fd < int(most); fd++ {
+		if flags, err := unix.FcntlInt(uintptr(fd), unix.F_GETFD, 0); err == nil && flags&unix.FD_CLOEXEC == 0 {
+			_ = syscall.Close(fd)
+		}
+	}
 }
 
 // watch reads the pipe to its end, and then tells how the program ended. kills counts the processes that the kernel has ended

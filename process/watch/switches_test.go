@@ -3,7 +3,10 @@
 package watch
 
 import (
+	"encoding/pem"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +18,13 @@ func TestSwitches(t *testing.T) {
 	dir := t.TempDir()
 	empty := filepath.Join(dir, "empty.pem")
 	if err := os.WriteFile(empty, []byte("no certificate"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	above := httptest.NewTLSServer(http.NotFoundHandler())
+	defer above.Close()
+	latin := filepath.Join(dir, "latin.pem") // a certificate, and a comment beside it that is not UTF-8
+	block := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: above.Certificate().Raw})
+	if err := os.WriteFile(latin, append([]byte("\xff\n"), block...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	const url = "https://above.example.invalid:7443/v0/ended?enclosure=gpu-1"
@@ -49,6 +59,9 @@ func TestSwitches(t *testing.T) {
 		{env: map[string]string{"SENTRY_DSN": "https://public@sentry.example.invalid/"}, wrong: "SENTRY_DSN"},
 		{env: map[string]string{"SENTRY_DSN": "http://public@sentry.example.invalid/7"}, wrong: "SENTRY_DSN"},
 		{env: map[string]string{"SENTRY_ENVIRONMENT": "secret-place"}, wrong: "SENTRY_ENVIRONMENT"},
+		{env: map[string]string{"TELL": url + "\xff", "TELL_TOKEN": token}, wrong: "TELL"},
+		{env: map[string]string{"SENTRY_DSN": dsn + "\xff"}, wrong: "SENTRY_DSN"},
+		{env: map[string]string{"TELL": url, "TELL_TOKEN": token, "TELL_CA": latin}, wrong: "TELL_CA"},
 	} {
 		for _, name := range []string{"TELL", "TELL_TOKEN", "TELL_CA", "SENTRY_DSN", "SENTRY_ENVIRONMENT", "PROFILES"} {
 			t.Setenv("MY_TOOL_"+name, c.env[name])
@@ -102,6 +115,30 @@ func TestHelp(t *testing.T) {
 	}
 	if strings.Contains(help, "NAME_") {
 		t.Error(help)
+	}
+}
+
+// What cannot be written to the watcher is refused at the start, and does not end the program by a panic.
+func TestSwitchNotUTF8(t *testing.T) {
+	c := as(t, "done", telling("http://127.0.0.1:1/\xff")...)
+	var stderr strings.Builder
+	c.Stderr = &stderr
+	if code := codeOf(t, c.Run()); code != 2 || !strings.HasPrefix(stderr.String(), "lamp: LAMP_TELL ") {
+		t.Errorf("code %d, said %.300q", code, &stderr)
+	}
+}
+
+// Behind another init nobody is told, which the help and the guide say in the same words.
+func TestOtherInit(t *testing.T) {
+	const words = "Behind another init in a container (docker run --init, a shell) nobody is told: leave that init out."
+	guide, err := os.ReadFile("../../docs/guides/watching.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for what, text := range map[string]string{"the help": Help("lamp"), "the guide": string(guide)} {
+		if !strings.Contains(strings.Join(strings.Fields(text), " "), words) {
+			t.Errorf("%s does not say: %s", what, words)
+		}
 	}
 }
 
