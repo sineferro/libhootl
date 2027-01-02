@@ -45,9 +45,10 @@ type principal struct {
 }
 
 type session struct {
-	id, name        string
-	token, password [sha256.Size]byte // digests
-	last            time.Time
+	id, name string
+	token    [sha256.Size]byte // its digest
+	password string            // with which it was made, as Account has it
+	last     time.Time
 }
 
 // table has the sessions.
@@ -73,11 +74,8 @@ func find(accounts []Account, name string, passes func(Account) bool) *principal
 	return found
 }
 
-func hasPassword(digest [sha256.Size]byte) func(Account) bool {
-	return func(a Account) bool {
-		its := sha256.Sum256([]byte(a.Password))
-		return subtle.ConstantTimeCompare(digest[:], its[:]) == 1
-	}
+func hasPassword(password string) func(Account) bool {
+	return func(a Account) bool { return subtle.ConstantTimeCompare([]byte(password), []byte(a.Password)) == 1 }
 }
 
 // authenticate returns who the headers of a request name, or why they name nobody.
@@ -91,7 +89,7 @@ func (t *table) authenticate(h http.Header, accounts []Account) (*principal, *Pr
 		return nil, wrong
 	case len(authorizations) == 1:
 		name, password, ok := (&http.Request{Header: h}).BasicAuth()
-		if who := find(accounts, name, hasPassword(sha256.Sum256([]byte(password)))); ok && who != nil {
+		if who := find(accounts, name, hasPassword(password)); ok && who != nil {
 			return who, nil
 		}
 		return nil, wrong
@@ -134,8 +132,8 @@ func (t *table) add(name, password string, accounts []Account) (id, token string
 	}
 	t.made++
 	id = strconv.Itoa(t.made)
-	t.sessions = append(t.sessions, &session{id: id, name: name, token: sha256.Sum256([]byte(token)),
-		password: sha256.Sum256([]byte(password)), last: now})
+	t.sessions = append(t.sessions, &session{id: id, name: name, password: password,
+		token: sha256.Sum256([]byte(token)), last: now})
 	return id, token, true
 }
 
@@ -191,7 +189,7 @@ func (q *request) login() {
 		}
 	}
 	name, password := credentials[0], credentials[1]
-	who := find(q.users, name, hasPassword(sha256.Sum256([]byte(password))))
+	who := find(q.users, name, hasPassword(password))
 	if who == nil {
 		q.fail(problem(http.StatusUnauthorized, "AccessUnauthorized"))
 		return

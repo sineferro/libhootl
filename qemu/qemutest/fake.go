@@ -264,11 +264,14 @@ func (f *Fake) Saw(c Command) { f.say(map[string]any{"saw": c.Execute, "args": c
 
 // Return answers the command with value, as JSON.
 func (f *Fake) Return(c Command, value any) {
-	b, err := json.Marshal(value)
+	b, err := json.Marshal(struct {
+		Return any `json:"return"`
+		ID     int `json:"id"`
+	}{value, c.ID})
 	if err != nil {
 		os.Exit(9)
 	}
-	f.write(f.qmp, fmt.Sprintf(`{"return": %s, "id": %d}`+"\r\n", b, c.ID))
+	f.write(f.qmp, string(b)+"\r\n")
 }
 
 // Refuse answers the command with an error of the class GenericError.
