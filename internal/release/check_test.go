@@ -48,8 +48,8 @@ func lamp(t *testing.T, stamp, env, args string) string {
 }
 
 // linked are the modules of the example.
-var linked = []string{"github.com/danielgtaylor/huma/v2", "github.com/spf13/cobra", "github.com/spf13/pflag",
-	"go.yaml.in/yaml/v3"}
+var linked = []string{"github.com/danielgtaylor/huma/v2", "github.com/getsentry/sentry-go", "github.com/spf13/cobra",
+	"github.com/spf13/pflag", "go.yaml.in/yaml/v3", "golang.org/x/sys", "golang.org/x/text"}
 
 func listed(t *testing.T, modules ...string) string {
 	t.Helper()
