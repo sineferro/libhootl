@@ -21,6 +21,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      # As in ci: a test gives a program a host name of its own, which Ubuntu does not let its users do.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: make profile
       # What was profiled is written also if a test failed.
       - uses: ./actions/profile
