@@ -71,6 +71,7 @@ func wake(c chan struct{}) {
 
 func (f *Proc) read(r *bufio.Reader) {
 	defer close(f.Gone)
+	defer f.conn.Close() // first, so that it is closed once Gone is
 	for {
 		line, err := r.ReadBytes('\n')
 		if err != nil {
