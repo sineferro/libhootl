@@ -9,7 +9,7 @@ libhootl is a set of packages, and no framework. A program takes the ones that i
 |---|---|---|
 | `clock` | The time, as a value | Nothing |
 | `encoding` | Forms of data that programs share: JSON, ranges of names, and cpio archives | Nothing |
-| `files`, `net`, `process` | What a program does with its operating system | Nothing, but for two protocols: IPMI's over a network in `net/rmcp`, and that of InfiniBand's cable in `net/iblink` |
+| `files`, `net`, `process` | What a program does with its operating system | Nothing, but for three protocols: IPMI's over a network in `net/rmcp`, SNMP in `net/snmp`, and that of InfiniBand's cable in `net/iblink` |
 | `cli`, `api` | How people and programs operate a program | Nothing |
 | `ipmi` | The numbers and records of IPMI, and their bytes | A standard, never a machine |
 | `hwid` | The notations of MAC addresses, GUIDs and UUIDs | Standards, and how makers of cards make a GUID from a MAC address, never a machine |

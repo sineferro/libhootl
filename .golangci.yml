@@ -55,7 +55,7 @@ linters:
       - linters: [gosec]
         text: G304
       # They put numbers into registers and messages, whose width the format gives.
-      - path: ^(pcie|net/iblink)/
+      - path: ^(pcie|net/iblink|net/snmp)/
         linters: [gosec]
         text: G115
 

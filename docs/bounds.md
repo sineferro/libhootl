@@ -112,6 +112,14 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | The bytes of a message over SSIF, each way | 255 | `inband.maxSSIF` | An error |
 | The bytes of a message of a server to the program that is its controller | 300 | `extern.MaxMessage` | It gets no answer |
 
+## SNMP
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| The parts of an OID | 128 | `snmp.maxParts` | `ErrValue` from `ParseOID`, and a message with one gets no answer |
+| The bindings of a request | 128 | `snmp.maxBindings` | The message is refused |
+| The bytes of a length, after the one that says how many | 4 | `snmp.maxLengthBytes` | The message is refused |
+
 ## InfiniBand's cable
 
 | What | At most | Constant | Past it |
