@@ -10,6 +10,8 @@
 //   - LocateAddresses finds properties and the metrics of a MetricReport in the exact bytes of a body.
 //   - NamedSessions finds where a service keeps its sessions.
 //
+// A service for a simulator is in package redfish/service.
+//
 // What is not special to Redfish is in package encoding/jsondoc: pointers, members, strict reading and comparing. What DMTF's
 // schemas and messages say is in package redfish/dmtf, which this package does not import.
 //

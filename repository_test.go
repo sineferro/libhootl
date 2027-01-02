@@ -92,6 +92,7 @@ var layers = repocheck.Layers{
 		"redfish":                            {"encoding/jsondoc"},
 		"redfish/dmtf":                       {},
 		"redfish/dmtf/internal/generate":     {},
+		"redfish/service":                    {"clock", "encoding/jsondoc", "redfish", "redfish/dmtf"},
 		"redfish/redfishtest":                {"encoding/jsondoc", "redfish", "redfish/dmtf"},
 		"redact/credential":                  {"golang.org/x/crypto/scrypt", "redact/credential/internal/hook", "redact/texturl"},
 		"redact/replace": {"hwid", "redact/credential", "redact/textpair", "redact/textset",

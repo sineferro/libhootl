@@ -32,7 +32,8 @@ form of it.
 - `api/endpoint` is the top. It puts tokens, certificates, a listener and a server together, so that a program does not have to.
 - `api/client` does not import `api/operator`, so that who only asks an API gets no huma. `api/driven` knows neither.
 - `api/gqlcall` joins `api/operator` and `api/gqlguard`, which do not know each other. An API without questions gets no GraphQL.
-- `redfish` does not import `redfish/dmtf`, because its rules hold without the data, which is large.
+- `redfish` does not import `redfish/dmtf`, because its rules hold without the data, which is large. `redfish/service` imports
+  both: its errors are DMTF's messages.
 - `pcie/vfiouser` imports `pcie/configspace`, and not the other way round. A configuration space can be tested without a
   protocol.
 - `ipmi` imports nothing of the module. `net/rmcp` and `qemu/devices/inband` carry its requests, each its own way, and take
@@ -91,6 +92,7 @@ is allowed. A package without an entry fails the test, and so does an entry that
 | The API by which your program is operated | `api/operator` for the calls, `api/endpoint` for the place |
 | Questions in GraphQL beside that API | `api/gqlcall`, with a schema of `api/gqlguard` |
 | Another small HTTP API | `net/httpserver`, with `net/listen` for the address |
+| The Redfish of a simulated controller, with resources that the program makes | `redfish/service`, served by `net/httpserver` with TLS |
 | HTTP exactly as some device does | `net/wire`. The limit on a body that a client sends, and the time for it, are yours to set |
 | A protocol of your own on a socket of this computer | `net/unixsocket`, and `listen.Accept` for the loop |
 

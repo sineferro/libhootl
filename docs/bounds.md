@@ -110,6 +110,20 @@ A certificate, key or token that is refused while a server runs leaves the last 
 | Objects and arrays within one another in a PATCH | 8 | `redfish.maxPatchDepth` | The body is refused |
 | Properties that a PATCH sets | 4096 | `redfish.maxProperties` | The body is refused |
 
+## A Redfish service
+
+`redfish/service` answers what is over a limit with a message of the Base registry.
+
+| What | At most | Constant | Past it |
+|---|---|---|---|
+| The body of a request | 64 KiB | `service.MaxBody` | 413 `PayloadTooLarge` |
+| Sessions at a time | 32 | `service.MaxSessions` | 503 `SessionLimitExceeded` |
+| The time that a session lasts without being used | 30 min | `service.SessionTimeout` | It ends |
+| `$levels` of an `$expand` | 6 | `service.MaxExpandLevels` | 400 `QueryParameterOutOfRange` |
+| References that one `$expand` replaces | 1024 | `service.MaxExpandBodies` | 507 `InsufficientStorage` |
+| The bytes of the answer to an `$expand` | 4 MiB | `service.MaxExpandBytes` | 507 `InsufficientStorage` |
+| Resources that `$metadata` looks at for their types | 2048 | `service.maxWalk` | Further types are left out |
+
 ## Secrets in a text
 
 | What | At most | Constant | Past it |
