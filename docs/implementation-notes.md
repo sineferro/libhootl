@@ -339,3 +339,15 @@ So the first step is needed, although it looks like a second count of the same.
 
 **Trap.** A name that the client gives a field is in the answer wherever that field is. So long names and many of them make each
 visit count for more.
+
+## Events for a Sentry: net/sentry
+
+- Sentry's library adds to every event what it finds out: the name of the computer, the modules of the binary, the system and
+  the device. `BeforeSend` therefore makes a new event from `Event` and takes two things of the library's: the random ID and its
+  own name. Removing the integrations alone would leave the host name.
+- The library reads `SENTRY_DSN`, `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` for what is left empty, and without a release it runs
+  `git`. So all are set, and with no DSN no client is made.
+- It takes `sent_at` from `time.Now`, in the local time, which has the zone of the computer. The watcher sets `time.Local` to UTC.
+- Its transport for one request at a time has a method with a context, which its interface does not have. `bounded` calls it.
+- Sentry wants the frames with the oldest call first, and a crash text has the newest first.
+- The test of a whole request is what finds a new member after an update of the library. Do not loosen it to a search.

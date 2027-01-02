@@ -117,6 +117,8 @@ program calls `group.Reaper` first in its `main`. `Left` is for a program that n
 itself. A second process of the same binary learns how it ended and tells a URL, as [the guide](guides/watching.md) has it. Only
 as process 1 of a container is there a parent: a small init, without which the second process would end with the program.
 `process/crash` reads the text of a Go crash, and `api/ended` is the message, for who takes it.
+If a Sentry is asked for, the watcher tells it of the errors by `net/sentry`, also of the panics that the program recovers from
+and tells `process/caught` of.
 
 ### To hide a secret
 

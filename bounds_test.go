@@ -52,6 +52,7 @@ var notOnThePage = map[string]string{
 	"records.MaxText":       "IPMI",
 	"records.maxUnits":      "IPMI",
 	"replace.maxColumn":     "the tools that write dumps",
+	"sentrytest.maxRequest": "a fake for tests",
 	"replace.maxEntity":     "the length of an escape",
 	"rmcp.MaxSOL":           "IPMI",
 	"rmcp.MaxSOLData":       "IPMI",

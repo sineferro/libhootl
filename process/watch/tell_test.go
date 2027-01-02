@@ -20,6 +20,8 @@ import (
 	"github.com/sineferro/libhootl/api/ended"
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/clock/clocktest"
+	"github.com/sineferro/libhootl/process/caught"
+	"github.com/sineferro/libhootl/process/crash"
 )
 
 var epoch = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -157,7 +159,7 @@ func TestHow(t *testing.T) {
 // A longer write may be torn by a crash. JSON makes six bytes of a control character.
 func TestLastWord(t *testing.T) {
 	b := lastWord(end{Code: 6, Error: strings.Repeat("\x01", ended.MaxError)})
-	if last, _ := receive(bytes.NewReader(b), nil); len(b) > maxWord || last == nil || last.Code != 6 || last.Error == "" {
+	if last, _ := receive(bytes.NewReader(b), nil, nil); len(b) > maxWord || last == nil || last.Code != 6 || last.Error == "" {
 		t.Errorf("the last word has %d bytes: %+v", len(b), last)
 	}
 }
@@ -167,12 +169,13 @@ func FuzzReceive(f *testing.F) {
 	f.Add(append(line(word{Settings: &s}), line(word{End: &end{Code: 1}})...))
 	f.Add([]byte("{}\n\ngoroutine 1 [running]:\n"))
 	f.Add([]byte("{\"settings\":{}}"))
+	f.Add(caughtLine(caught.Caught{Kind: crash.Panic, Frames: []crash.Frame{{Function: "panic"}}}))
 	f.Add(bytes.Repeat([]byte("{}\n"), 40))
 	f.Add(bytes.Repeat([]byte("x"), 3*maxCrash))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		r := bytes.NewReader(b)
 		began := 0
-		_, text := receive(r, func(settings) { began++ })
+		_, text := receive(r, func(settings) { began++ }, func(caught.Caught) {})
 		if r.Len() != 0 || len(text) > maxCrash || began > 1 || !bytes.Contains(b, text) {
 			t.Fatalf("%d bytes left, %d of text, began %d times", r.Len(), len(text), began)
 		}

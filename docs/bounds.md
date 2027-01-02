@@ -69,6 +69,7 @@ The texts of the message of `api/ended` are cut to these. `process/crash` reads 
 | The error | 1 KiB | `ended.MaxError` |
 | The stack | 32 KiB | `ended.MaxStack` |
 | Frames of a stack | 64 | `crash.MaxFrames` |
+| Panics that a program caught and tells of in a run, one of each kind and function | 16 | `caught.maxTold` |
 
 `process/watch` reads what a program writes to its watcher. Lines past the first limit, and a line longer than the second, are
 taken for a crash text. What is longer than that limit is read and not kept.
@@ -81,6 +82,9 @@ taken for a crash text. What is longer than that limit is read and not kept.
 | The file of certificates of `NAME_TELL_CA` | 32 KiB | `watch.maxCA` |
 | A file of the kernel about the program's cgroup | 64 KiB | `watch.maxProc` |
 | The time in which the program above is told, after the end. Process 1 of a container stays as long for the watcher | 5 s | `watch.patience` |
+
+`net/sentry` sends one request for an event, and `process/watch` sends it within the time above. Of the answer the library reads
+16 KiB.
 
 ## Files
 

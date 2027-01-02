@@ -1,8 +1,8 @@
 # Learn how a program ended
 
 A program that crashes in a container leaves a text on its stderr, and often nobody reads it. With `process/watch` the program
-tells a URL how it ended: by itself, with an error, by a crash or without a word. All is off unless a variable of the
-environment asks for it.
+tells a URL how it ended: by itself, with an error, by a crash or without a word. It can also tell a
+[Sentry](#errors-to-a-sentry) of the program's errors. All is off unless a variable of the environment asks for it.
 
 ## In the program
 
@@ -29,8 +29,10 @@ variables out of its environment, so no process that it starts gets them.
 | `LAMP_TELL` | The URL that is told, as `https://above:7443/v0/ended?enclosure=gpu-1`. `http://` only for a loopback address |
 | `LAMP_TELL_TOKEN` | The bearer token for it, of 16 or more printable characters. It goes with `LAMP_TELL` |
 | `LAMP_TELL_CA` | A PEM file to trust for that URL, in place of what the system trusts |
-| `LAMP_SENTRY_DSN` | The DSN of a Sentry. It is taken and checked; nothing is sent to it yet |
-| `LAMP_SENTRY_ENVIRONMENT` | `program`, `lab` or `test` |
+| `LAMP_SENTRY_DSN` | The DSN of a Sentry, which is told of [the errors](#errors-to-a-sentry). `http://` only for a loopback address |
+| `LAMP_SENTRY_ENVIRONMENT` | `program` (also if not given), `lab` or `test` |
+
+`SENTRY_DSN` without a program's name is never read: where it is set, it is usually meant for another program.
 
 ## What is told
 
@@ -68,6 +70,55 @@ http.HandleFunc("POST /v0/ended", func(w http.ResponseWriter, r *http.Request) {
 ```
 
 The same `id` may come twice.
+
+## Errors to a Sentry
+
+A DSN switches it on, and says where to:
+
+```sh
+LAMP_SENTRY_DSN=https://KEY@sentry.example.com/7 lamp serve
+```
+
+A line on stderr at the start names the host. To try it, send the program SIGQUIT, which ends it with a crash.
+
+A program that recovers from a panic and goes on tells of it in the deferred function. Without a DSN that does nothing:
+
+```go
+defer func() {
+	if r := recover(); r != nil {
+		caught.Panic(r)
+	}
+}()
+```
+
+What is an error:
+
+| What | `type` of the event |
+|---|---|
+| A crash | `panic`, `nil pointer`, `index out of range`, `slice bounds`, `nil map`, `divide by zero`, `type assertion`, `closed channel`, `makeslice`, `fatal error` or `quit` |
+| A panic that the program caught | As above, `handled`, once for each type and function, 16 in a run |
+| The program returned code 5, an error that nobody gave a code | `internal error` |
+| It was killed, and the kernel ended processes of its cgroup for lack of memory while it ran | `lack of memory` |
+
+An end that somebody may have asked for is no error: code 0, another code, or a kill without that.
+
+**Sent** is this and nothing else:
+
+- a random ID, the time of the error, `platform` (`go`) and `level` (`fatal`, or `error` for what was caught);
+- `release` as `lamp@v1.2.3`, `environment`, and the tags `program`, `goos`, `goarch` and `go` (its version);
+- the type, and the function that the crash is of;
+- the stack of the first goroutine, 64 frames at most: function, package, line, and the file's name behind the package;
+- the fingerprint, by which Sentry groups: the type and the first function that is not of Go itself. The program is not in it,
+  so a crash in a package that programs share is one issue. Without a stack it is the type and the program;
+- what the protocol of Sentry needs: the name and version of Sentry's library, the time of sending in UTC, and the DSN.
+
+**Never sent** are the words of a panic or an error, the values of arguments, environment variables, the command line, the name
+of the computer or of a user, directories, the modules of the binary and the time zone. The words are in the program's own log,
+and go to `LAMP_TELL`, which is yours. Sentry sees the address that a request comes from: its project has a setting to not
+keep it.
+
+Sending never delays or changes an end. The watcher does it, asks once, follows no redirect, and gives up after 5 s. It takes
+`HTTPS_PROXY` and `NO_PROXY`.
 
 ## How it works, and what it costs
 

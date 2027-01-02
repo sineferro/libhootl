@@ -21,8 +21,11 @@ import (
 
 	"github.com/sineferro/libhootl/api/client"
 	"github.com/sineferro/libhootl/api/ended"
+	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/clock/duration"
+	"github.com/sineferro/libhootl/net/sentry"
+	"github.com/sineferro/libhootl/process/caught"
 	"github.com/sineferro/libhootl/process/crash"
 )
 
@@ -43,6 +46,7 @@ const (
 func serve(pipe io.Reader) {
 	// A service manager sends these to all processes of a program, and this one has to outlive it.
 	signal.Ignore(syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	time.Local = time.UTC // a Sentry is told the local time of the sender, and need not learn where that is
 	watch(pipe, clock.Real(), memoryKills)
 }
 
@@ -52,7 +56,21 @@ func watch(pipe io.Reader, clk clock.Clock, kills func() uint64) {
 	var s *settings
 	var began time.Time
 	var before uint64
-	last, text := receive(pipe, func(first settings) { s, began, before = &first, clk.Now(), kills() })
+	var all sync.WaitGroup
+	defer all.Wait()
+	last, text := receive(pipe, func(first settings) { s, began, before = &first, clk.Now(), kills() },
+		func(c caught.Caught) {
+			if s == nil || s.DSN == "" {
+				return
+			}
+			// Sent at once, as the program may run for long, and beside the reading.
+			of, at := *s, clk.Now()
+			all.Go(func() {
+				ctx, cancel := clock.WithTimeout(context.Background(), clk, patience)
+				defer cancel()
+				send(ctx, of, sentry.Event{At: at, Kind: c.Kind, Frames: c.Frames, Recovered: true})
+			})
+		})
 	if s == nil {
 		return
 	}
@@ -65,17 +83,16 @@ func watch(pipe io.Reader, clk clock.Clock, kills func() uint64) {
 	}
 	ctx, cancel := clock.WithTimeout(context.Background(), clk, patience)
 	defer cancel()
-	var all sync.WaitGroup
 	all.Go(func() { report(ctx, *s, e) })
 	if s.URL != "" {
 		tellAbove(ctx, clk, *s, e)
 	}
-	all.Wait()
+	all.Wait() // before the context of report is cancelled
 }
 
 // receive reads the pipe to its end: the words of the program, and what came in place of words. began is called with the
-// settings as they arrive.
-func receive(pipe io.Reader, began func(settings)) (last *end, text []byte) {
+// settings as they arrive, and heard with each panic that was caught.
+func receive(pipe io.Reader, began func(settings), heard func(caught.Caught)) (last *end, text []byte) {
 	r := bufio.NewReaderSize(pipe, maxCrash)
 	for range maxWords {
 		line, err := r.ReadSlice('\n')
@@ -88,6 +105,8 @@ func receive(pipe io.Reader, began func(settings)) (last *end, text []byte) {
 		case w.Settings != nil && began != nil:
 			began(*w.Settings)
 			began = nil
+		case w.Caught != nil && heard != nil:
+			heard(*w.Caught)
 		case w.End != nil:
 			last = w.End
 		}
@@ -129,8 +148,35 @@ func newID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// report is for what else takes word of an end, beside the address of the program above. Nothing does yet.
-func report(context.Context, settings, ended.Ended) {}
+// The kinds of an end that has no crash text.
+const (
+	internalError crash.Kind = "internal error" // an error that nobody gave an exit code
+	lackOfMemory  crash.Kind = "lack of memory"
+)
+
+// report tells the Sentry of e, if e is an error of the program: a crash, an internal error, or a kill while the kernel ended
+// processes of the cgroup for lack of memory. An end that somebody may have asked for is none.
+func report(ctx context.Context, s settings, e ended.Ended) {
+	what := sentry.Event{At: e.At}
+	switch {
+	case e.Reason == ended.Crashed:
+		c := crash.Parse([]byte(e.Stack))
+		what.Kind, what.Frames = c.Kind, c.Frames
+	case e.Reason == ended.Killed && e.MemoryKills > 0:
+		what.Kind = lackOfMemory
+	case e.Reason == ended.Failed && *e.Code == int(exitcode.Internal):
+		what.Kind = internalError
+	default:
+		return
+	}
+	send(ctx, s, what)
+}
+
+// send tells the Sentry of s, if it has one, of e. Nobody is told of a failure.
+func send(ctx context.Context, s settings, e sentry.Event) {
+	e.Program, e.Version, e.Environment = cut(s.Program, ended.MaxName), cut(s.Version, ended.MaxName), s.Environment
+	_ = sentry.Send(ctx, s.DSN, e) // read has checked the DSN
+}
 
 // tellAbove sends e until it is answered or refused, or the time of ctx is up. Nobody is told of a failure: the one to tell is
 // the one who did not answer.

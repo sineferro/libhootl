@@ -3,7 +3,8 @@
 // Package watch tells somebody how a program ended. If a switch asks for it, the program starts a second process of its own
 // binary, the watcher, which outlives it. A pipe goes from the program to the watcher. The program writes on it what it returned,
 // Go's runtime writes on it the text of a crash, and its end is the end of the program. Then the watcher sends the message of
-// package ended.
+// package ended. With a Sentry's DSN it tells that too, of crashes, of internal errors and of the panics that the program
+// catches and tells package caught of, without any of their words.
 //
 // All is off unless a variable of the environment asks for it. The names begin with the name of the program, as LAMP_TELL.
 //
@@ -28,6 +29,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"syscall"
 	"unicode/utf8"
 
@@ -35,6 +37,7 @@ import (
 	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/process/caught"
 )
 
 // watcherArg is the only argument of a process that is a watcher. It is no variable of the environment, as the program would
@@ -46,8 +49,9 @@ const maxWord = 4000
 
 // word is a line of the program to its watcher.
 type word struct {
-	Settings *settings `json:"settings,omitzero"`
-	End      *end      `json:"end,omitzero"`
+	Settings *settings      `json:"settings,omitzero"`
+	Caught   *caught.Caught `json:"caught,omitzero"`
+	End      *end           `json:"end,omitzero"`
 }
 
 type settings struct {
@@ -74,7 +78,7 @@ func Help(name string) string {
   NAME_TELL        the URL that is told how the program ended, http:// only for a loopback address
   NAME_TELL_TOKEN  the bearer token for it
   NAME_TELL_CA     a PEM file to trust for that URL, in place of what the system trusts
-  NAME_SENTRY_DSN  the DSN of a Sentry, to which nothing is sent yet
+  NAME_SENTRY_DSN  the DSN of a Sentry, which gets crashes and internal errors, without their words
   NAME_SENTRY_ENVIRONMENT  program, lab or test`, "NAME_", prefix(name))
 }
 
@@ -145,12 +149,10 @@ func start(s settings, pipe *os.File) func(end) {
 	if err := syscall.SetNonblock(fd, true); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: a stopped watcher may hold up the end: %v\n", s.Program, err)
 	}
-	if s.URL != "" {
-		u, _ := address(s.URL) // read has checked it
-		fmt.Fprintf(os.Stderr, "%s: how it ends is told to %s, as %s%s says\n", s.Program, u.Host, prefix(s.Program), tellSwitch)
-	}
-	return func(e end) {
-		b := lastWord(e)
+	var writing sync.Mutex // a pipe of macOS takes a long line in pieces
+	say := func(b []byte) {
+		writing.Lock()
+		defer writing.Unlock()
 		for {
 			if _, err := syscall.Write(fd, b); err != syscall.EINTR {
 				break
@@ -158,6 +160,27 @@ func start(s settings, pipe *os.File) func(end) {
 		}
 		runtime.KeepAlive(pipe)
 	}
+	if s.URL != "" {
+		u, _ := address(s.URL) // read has checked it
+		fmt.Fprintf(os.Stderr, "%s: how it ends is told to %s, as %s%s says\n", s.Program, u.Host, prefix(s.Program), tellSwitch)
+	}
+	if s.DSN != "" {
+		u, _ := address(s.DSN)
+		fmt.Fprintf(os.Stderr, "%s: crashes and internal errors go to Sentry at %s, as %s%s says\n", s.Program, u.Host,
+			prefix(s.Program), dsnSwitch)
+		caught.Tell(func(c caught.Caught) { say(caughtLine(c)) })
+	}
+	return func(e end) { say(lastWord(e)) }
+}
+
+// caughtLine is the line of c, with as many of its frames, from the innermost on, as one write of maxWord bytes takes.
+func caughtLine(c caught.Caught) []byte {
+	b := line(word{Caught: &c})
+	for len(b) > maxWord && len(c.Frames) > 0 {
+		c.Frames = c.Frames[:len(c.Frames)-1]
+		b = line(word{Caught: &c})
+	}
+	return b
 }
 
 // lastWord is the line of e, with as much of its error as one write of maxWord bytes takes.

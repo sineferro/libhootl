@@ -19,6 +19,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/sineferro/libhootl/api/ended"
 	"github.com/sineferro/libhootl/cli/program"
@@ -102,6 +103,7 @@ func TestMain(m *testing.M) {
 		ofFirst()
 		os.Exit(Run("lamp", os.Getenv(stampVar), roles[role]))
 	}
+	time.Local = time.UTC // as the watcher does
 	os.Exit(m.Run())
 }
 

@@ -102,7 +102,8 @@ that there are guides, and pages about the whole.
 |---|---|
 | `process/group` | Runs a program together with everything it starts, and ends all of it together. A reaper does so if the calling program is killed. It never kills a process that is not its own |
 | `process/crash` | Reads the text of a crash of a Go program: its first line, what kind it is, and its stack without arguments and directories |
-| `process/watch` | Tells somebody how a program ended, also by a crash or a kill: a second process of the same binary watches by a pipe, and process 1 of a container becomes a small init. Off unless a variable of the environment asks for it |
+| `process/watch` | Tells somebody how a program ended, also by a crash or a kill: a second process of the same binary watches by a pipe, and process 1 of a container becomes a small init. Can tell a Sentry of the errors too. Off unless a variable of the environment asks for it |
+| `process/caught` | Where a program that recovers from a panic tells of it: its kind and stack, each once, 16 in a run. Does nothing unless somebody asks |
 
 ## Connections
 
@@ -118,6 +119,8 @@ that there are guides, and pages about the whole.
 | `net/tlscert` | Makes a self-signed certificate whose key exists only in memory. Reads the certificates in a file, and refuses broken or expired ones |
 | `net/tlsfiles` | Configures the TLS of a server from files that may be renewed while it runs |
 | `net/unixsocket` | Makes a unix socket, for connections or datagrams, that only its owner can open. It replaces one that a killed program left behind |
+| `net/sentry` | Tells a Sentry of one error, by Sentry's library, and sends nothing but what an allow list names |
+| `net/sentry/sentrytest` | A Sentry for tests, which keeps every byte that it is sent |
 | `net/tap` | Takes a tap interface that somebody made beforehand, and says for a person why it cannot. It never makes one. Linux only |
 
 ## IPMI
